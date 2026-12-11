@@ -1,3 +1,5 @@
+/* Espaço livre embaixo: o Netlify põe o selo "Powered by Netlify" no canto de baixo da tela. */
+:root { --selo:60px; }
 :root { --bg:#f3f5f9; --card:#fff; --tx:#1b2330; --sub:#5a6577; --bd:#d6dce6; --ac:#2459c4; --ok:#1e7d3a; --er:#b42318; --wa:#a15c00; color-scheme: light; }
 @media (prefers-color-scheme: dark) {
   :root { --bg:#15181e; --card:#1f232b; --tx:#e6e9ef; --sub:#9aa4b5; --bd:#3b4250; --ac:#4c82f0; --ok:#5ccb7d; --er:#ff7a6e; --wa:#f0b35a; color-scheme: dark; }
@@ -14,7 +16,7 @@ header.com-logo .logo { width:44px; height:44px; border-radius:11px; flex:none; 
 h1 { margin:0; font-size:21px; }
 h2 { margin:0 0 4px; font-size:19px; }
 .sub { color:var(--sub); font-size:14px; margin-top:2px; }
-main { padding:8px 16px 40px; max-width:640px; margin:0 auto; }
+main { padding:8px 16px calc(40px + var(--selo)); max-width:640px; margin:0 auto; }
 .tela { min-height:100%; }
 
 .cartao { background:var(--card); border:1px solid var(--bd); border-radius:14px; padding:14px; margin:10px 0; }
@@ -74,7 +76,7 @@ details.ajuda ol { padding-left:20px; }
 .camera .aviso span { display:inline-block; background:#000b; padding:8px 14px; border-radius:20px; font-size:15px; font-weight:600; }
 .camera .aviso.lendo span { background:#1e7d3ae6; }
 .camera .aviso.alerta span { background:#a15c00e6; }
-.camera .base { position:absolute; left:0; right:0; bottom:0; padding:12px 12px calc(14px + env(safe-area-inset-bottom));
+.camera .base { position:absolute; left:0; right:0; bottom:0; padding:12px 12px calc(14px + var(--selo) + env(safe-area-inset-bottom));
   background:linear-gradient(#0000, #000c); display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
 .camera .base button { min-height:46px; padding:0 16px; font-size:15px; background:#ffffff26; border-color:#ffffff40; color:#fff; }
 .camera .base button.ativo { background:#f0b35a; border-color:#f0b35a; color:#000; }
@@ -86,7 +88,7 @@ details.ajuda ol { padding-left:20px; }
 .camera.com-painel .painel-senha { top:calc(64px + env(safe-area-inset-top)); }
 
 /* ---------- resultado ---------- */
-.resultado { padding:calc(14px + env(safe-area-inset-top)) 16px 150px; max-width:640px; margin:0 auto; }
+.resultado { padding:calc(14px + env(safe-area-inset-top)) 16px calc(150px + var(--selo)); max-width:640px; margin:0 auto; }
 .resultado header { padding:0 0 10px; }
 .nota-grande { background:var(--card); border:1px solid var(--bd); border-radius:16px; padding:16px; text-align:center; }
 .nota-grande .valor { font-size:46px; font-weight:800; line-height:1.1; }
@@ -100,7 +102,7 @@ details.ajuda ol { padding-left:20px; }
 .chip.er { border-color:var(--er); color:var(--tx) !important; }
 .chip small { font-weight:500; color:var(--sub); }
 img.quadro { width:100%; border-radius:12px; background:#fff; display:block; }
-.acoes { position:fixed; left:0; right:0; bottom:0; padding:12px 16px calc(12px + env(safe-area-inset-bottom)); background:var(--bg);
+.acoes { position:fixed; left:0; right:0; bottom:0; padding:12px 16px calc(12px + var(--selo) + env(safe-area-inset-bottom)); background:var(--bg);
   border-top:1px solid var(--bd); display:grid; gap:8px; z-index:5; }
 .acoes button { width:100%; max-width:608px; margin:0 auto; }
 
