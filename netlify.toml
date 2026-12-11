@@ -1,0 +1,29 @@
+# Publica o site de correção (src/NotaCerta.Web) no Netlify: https://notacerta.netlify.app/
+# O Netlify não traz o .NET, então a compilação instala o SDK 10 antes de publicar.
+[build]
+  command = """
+    curl -sSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh &&
+    bash /tmp/dotnet-install.sh --channel 10.0 --install-dir "$HOME/.dotnet" &&
+    "$HOME/.dotnet/dotnet" publish src/NotaCerta.Web -c Release -o saida
+  """
+  publish = "saida/wwwroot"
+  # Só recompila quando o site, o Core ou este arquivo mudam (o app do PC não mexe no site).
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- src/NotaCerta.Web src/NotaCerta.Core netlify.toml"
+
+[build.environment]
+  DOTNET_CLI_TELEMETRY_OPTOUT = "1"
+  DOTNET_NOLOGO = "1"
+  # Só para o compilador; o site continua com as regras de cultura (InvariantGlobalization=false no csproj).
+  DOTNET_SYSTEM_GLOBALIZATION_INVARIANT = "1"
+
+# Blazor é um app de página única: qualquer caminho que não seja arquivo abre o index.html.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# O service worker precisa ser conferido a cada visita para o site atualizar sozinho.
+[[headers]]
+  for = "/service-worker.js"
+  [headers.values]
+    Cache-Control = "no-cache"

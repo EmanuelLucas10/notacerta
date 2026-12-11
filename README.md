@@ -119,14 +119,13 @@ mesmo Wi-Fi, e a senha, as fotos e as notas não saem do aparelho.
   os seus; para juntar, exporte o CSV de cada um.
 - Lê as provas do formato atual e as do formato antigo.
 
-**Publicar no GitHub Pages (grátis):**
-1. Crie um repositório no GitHub e envie esta pasta (o site precisa de `src/NotaCerta.Web` e
-   `src/NotaCerta.Core`).
-2. No repositório: Settings → Pages → Source: **GitHub Actions**.
-3. O workflow `.github/workflows/web.yml` publica a cada envio para a branch `main` (ou pela aba Actions →
-   "Site de correção" → Run workflow). O endereço fica `https://SEU-USUARIO.github.io/NOME-DO-REPOSITORIO/`.
+**Publicado no Netlify (grátis):** https://notacerta.netlify.app/
+1. No Netlify: Add new project → Import an existing project → GitHub → este repositório. Tudo vem do
+   `netlify.toml`: ele instala o .NET 10, compila e publica `saida/wwwroot`.
+2. Em Project configuration → Change project name, use `notacerta`.
+3. Cada envio para a branch `main` que mexa em `src/NotaCerta.Web` ou `src/NotaCerta.Core` publica de novo.
 
-Outras hospedagens estáticas (Cloudflare Pages, Netlify, Vercel) também servem: publique com
+Outras hospedagens estáticas (Cloudflare Pages, Vercel, GitHub Pages) também servem: publique com
 `dotnet publish src/NotaCerta.Web -c Release -o saida` e envie a pasta `saida/wwwroot`; se o site não
 ficar na raiz do domínio, troque `<base href="/" />` no `index.html` pelo caminho dele.
 
