@@ -1,0 +1,99 @@
+<Window x:Class="NotaCerta.CorrecaoLoteWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:NotaCerta"
+        Title="Corrigir provas — NotaCerta" Width="1240" Height="820" MinWidth="980" MinHeight="620"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource CorFundo}" Foreground="{DynamicResource CorTexto}"
+        FontFamily="Segoe UI" FontSize="13.5" Closing="Window_Closing">
+    <Grid Margin="16">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="320"/>
+            <ColumnDefinition Width="16"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <TextBlock Text="Corrigir com a câmera do celular" FontWeight="SemiBold" Margin="2,0,0,4"/>
+                <TextBlock Style="{StaticResource Dica}" Margin="2,0,0,8" TextWrapping="Wrap"
+                           Text="Abra o link no celular e digite lá a senha das provas. A câmera liga sozinha e cada prova é lida assim que o QR Code e os 4 quadrados aparecem; o resultado surge no celular e aqui. Toque em Próxima e aponte para a folha seguinte."/>
+                <local:PainelCelular x:Name="Celular"/>
+
+                <Button Content="Adicionar fotos do computador…" Click="BtnArquivos_Click" Margin="0,10,0,0"/>
+
+                <TextBlock Text="Nome dos alunos" FontWeight="SemiBold" Margin="2,16,0,4"/>
+                <TextBlock x:Name="TxtNomes" Style="{StaticResource Dica}" Margin="2,0,0,6" TextWrapping="Wrap"/>
+                <Button x:Name="BtnListaAlunos" Content="Lista da turma…" Click="BtnListaAlunos_Click"/>
+                <Button x:Name="BtnInstalarIndra" Content="Instalar o Indra OCR…" Click="BtnInstalarIndra_Click" Margin="0,6,0,0"
+                        Visibility="Collapsed"/>
+                <Button x:Name="BtnExportar" Content="Exportar notas (CSV)…" Click="BtnExportar_Click" Margin="0,6,0,0" IsEnabled="False"/>
+                <Button Content="Correção manual (digitar respostas)…" Click="BtnManual_Click" Margin="0,6,0,0"/>
+
+                <TextBlock x:Name="TxtResumo" TextWrapping="Wrap" Margin="2,14,0,0" FontWeight="SemiBold"/>
+                <TextBlock Style="{StaticResource Dica}" Margin="2,6,0,0"
+                           Text="Toda a leitura é feita aqui no computador; o celular só envia as imagens. Fotos escolhidas no computador pedem a senha aqui."/>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Grid Grid.Column="2">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*" MinHeight="180"/>
+                <RowDefinition Height="8"/>
+                <RowDefinition Height="320"/>
+            </Grid.RowDefinitions>
+
+            <TextBlock Text="Resultados" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,8"/>
+
+            <DataGrid x:Name="GradeResultados" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False"
+                      CanUserDeleteRows="False" SelectionMode="Single" HeadersVisibility="Column"
+                      SelectionChanged="GradeResultados_SelectionChanged" RowHeight="40">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="#" Binding="{Binding Ordem}" IsReadOnly="True" Width="40"/>
+                    <DataGridTemplateColumn Header="Nome escrito" Width="260" IsReadOnly="True">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <!-- A linha do nome é muito larga: mostra o começo dela em tamanho legível; a imagem inteira fica no detalhe. -->
+                                <Canvas Height="38" ClipToBounds="True">
+                                    <Image Source="{Binding ImagemNome}" Height="38" Stretch="Uniform"/>
+                                </Canvas>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Nome (lido; pode editar)" Binding="{Binding Nome, UpdateSourceTrigger=LostFocus}" Width="190"/>
+                    <DataGridTemplateColumn Header="" Width="34" IsReadOnly="True">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding NomeIcone}" ToolTip="{Binding NomeInfo}" FontSize="15"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{Binding NomeCor}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Matrícula" Binding="{Binding Matricula}" IsReadOnly="True" Width="90"/>
+                    <DataGridTextColumn Header="Prova" Binding="{Binding IdProva}" IsReadOnly="True" Width="80"/>
+                    <DataGridTextColumn Header="Acertos" Binding="{Binding AcertosTexto}" IsReadOnly="True" Width="70"/>
+                    <DataGridTextColumn Header="Nota" Binding="{Binding NotaTexto}" IsReadOnly="True" Width="55"/>
+                    <DataGridTextColumn Header="Situação" Binding="{Binding Situacao}" IsReadOnly="True" Width="*"/>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <Border Grid.Row="3" Style="{StaticResource Painel}" Padding="10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="300"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Background="White" CornerRadius="4">
+                        <Image x:Name="ImgQuadro" Stretch="Uniform"/>
+                    </Border>
+                    <TextBlock x:Name="TxtSemSelecao" Style="{StaticResource Dica}" VerticalAlignment="Center"
+                               HorizontalAlignment="Center" Text="Selecione um resultado para conferir a leitura."/>
+                    <TextBox x:Name="TxtDetalhe" Grid.Column="2" IsReadOnly="True" FontFamily="Consolas" FontSize="12.5"
+                             TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

@@ -1,0 +1,692 @@
+﻿@page "/"
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject Motor Motor
+@inject Dados Dados
+
+@* ======================= Início ======================= *@
+<div class="tela @(_tela == Tela.Inicio ? "" : "oculto")">
+    <header>
+        <h1>NotaCerta</h1>
+        <div class="sub">Correção de provas pela câmera</div>
+    </header>
+    <main>
+        <div class="cartao">
+            <label class="rotulo" for="senha">Senha usada ao gerar as provas</label>
+            <div class="linha-senha">
+                <input id="senha" type="@(_verSenha ? "text" : "password")" autocomplete="off" enterkeyhint="go"
+                       @bind="_senhaDigitada" @bind:event="oninput" @onkeydown="SenhaTecla" />
+                <button class="olho" title="Mostrar ou esconder a senha" @onclick="() => _verSenha = !_verSenha">@(_verSenha ? "🙈" : "👁")</button>
+            </div>
+            @if (_erroInicio is not null)
+            {
+                <div class="msg-erro">@_erroInicio</div>
+            }
+            <div class="botoes">
+                <button class="principal" @onclick="AbrirCamera">📷 Corrigir com a câmera</button>
+                <label class="botao">🖼️ Corrigir por fotos
+                    <input type="file" accept="image/*" multiple @ref="_inputFotos" @onchange="FotosEscolhidas" />
+                </label>
+            </div>
+            <div class="nota-rodape">A leitura acontece neste aparelho: a senha, as fotos e as notas não saem dele.</div>
+        </div>
+
+        @if (_fotos.Count > 0)
+        {
+            <div class="cartao">
+                <div class="titulo-cartao">Fotos @(_fotosAndamento ? $"({_fotos.Count(f => f.Pronta)} de {_fotosTotal})" : "")</div>
+                <ul class="lista-fotos">
+                    @foreach (var f in _fotos)
+                    {
+                        <li class="@f.Classe">
+                            <span class="nome-arquivo">@f.Arquivo</span>
+                            <span>@f.Situacao</span>
+                            @if (f.Resultado is { } r)
+                            {
+                                <button class="pequeno" @onclick="() => AbrirDetalhe(r)">Ver</button>
+                            }
+                        </li>
+                    }
+                </ul>
+                @if (!_fotosAndamento)
+                {
+                    <button class="secundario" @onclick="() => _fotos.Clear()">Limpar lista</button>
+                }
+            </div>
+        }
+
+        <div class="botoes">
+            <button @onclick="() => IrPara(Tela.Resultados)">📋 Resultados (@Dados.Resultados.Count)</button>
+            <button @onclick="AbrirTurma">👥 Lista da turma (@Dados.Turma.Count)</button>
+        </div>
+        @if (Dados.ErroAoSalvar is not null)
+        {
+            <div class="msg-erro">@Dados.ErroAoSalvar</div>
+        }
+        <details class="ajuda">
+            <summary>Como usar</summary>
+            <ol>
+                <li>Digite a senha das provas e toque em <b>Corrigir com a câmera</b>.</li>
+                <li>Aponte para o gabarito: o QR Code e os 4 quadrados pretos precisam aparecer. A folha é lida sozinha.</li>
+                <li>Confira a nota, digite o nome se precisar e toque em <b>Próxima prova</b>.</li>
+                <li>No fim, em <b>Resultados</b>, exporte as notas em CSV (abre no Excel e no Google Planilhas).</li>
+            </ol>
+            <p>Com a <b>lista da turma</b> (com matrícula) e a matrícula marcada em bolinhas, o nome do aluno entra sozinho.
+               Gerar provas continua sendo no app NotaCerta do computador.</p>
+        </details>
+    </main>
+</div>
+
+@* ======================= Câmera ======================= *@
+<div class="camera @(_tela == Tela.Camera ? "" : "oculto") @(_painelSenha ? "com-painel" : "")">
+    <video @ref="_video" playsinline muted autoplay></video>
+    <canvas @ref="_contorno" class="contorno"></canvas>
+    <div class="topo">
+        <button class="voltar" @onclick="SairDaCamera" title="Voltar">✕</button>
+        <div class="nome-app">NotaCerta</div>
+        <div class="cont">@Dados.Resultados.Count @(Dados.Resultados.Count == 1 ? "corrigida" : "corrigidas")</div>
+    </div>
+    <div class="aviso" @ref="_aviso"><span>Ligando a câmera…</span></div>
+    @if (_painelSenha)
+    {
+        <div class="painel-senha">
+            <h2>Senha das provas</h2>
+            <div class="sub">A mesma usada ao gerar as provas.</div>
+            <input type="password" autocomplete="off" enterkeyhint="go" @ref="_inputSenhaCamera"
+                   @bind="_senhaDigitada" @bind:event="oninput" @onkeydown="SenhaCameraTecla" />
+            @if (_erroSenha is not null)
+            {
+                <div class="msg-erro">@_erroSenha</div>
+            }
+            <div class="botoes"><button class="principal" @onclick="ConfirmarSenhaCamera">Continuar</button></div>
+        </div>
+    }
+    <div class="base">
+        @if (_lanterna)
+        {
+            <button class="@(_lanternaLigada ? "ativo" : "")" @onclick="AlternarLanterna">🔦 Lanterna</button>
+        }
+        <button @onclick="() => AbrirPainelSenha(null)">🔑 Senha</button>
+        <button @onclick="() => IrPara(Tela.Resultados)">📋 Resultados</button>
+    </div>
+</div>
+
+@* ======================= Resultado de uma prova ======================= *@
+@if (_tela == Tela.Resultado && _atual is { } at)
+{
+    <div class="tela resultado">
+        <div class="nota-grande">
+            <div class="valor">@at.Salvo.Nota.ToString("0.0")</div>
+            <div class="meio">@at.Salvo.Acertos de @at.Salvo.Total acertos</div>
+            <div class="det">
+                Prova @at.Salvo.IdProva@(at.Salvo.Matricula.Length > 0 ? $" · matrícula {at.Salvo.Matricula}" : "")
+                · @at.Salvo.EmBranco em branco@(at.Salvo.Anuladas > 0 ? $" · {at.Salvo.Anuladas} anulada(s)" : "")
+            </div>
+        </div>
+
+        @if (at.RepetidoDe is { } rep)
+        {
+            <div class="avisos">
+                ⚠ Esta folha já foi corrigida (nº @rep.Numero@(rep.Nome.Length > 0 ? $", {rep.Nome}" : "")). Não foi contada de novo.
+                <button class="secundario" @onclick="SalvarRepetida">É outra folha: contar</button>
+            </div>
+        }
+
+        <NomeAluno Resultado="at.Salvo" Turma="Dados.Turma" Desabilitado="at.RepetidoDe is not null" AoMudar="NomeMudou" />
+
+        <div class="chips">
+            @for (int i = 0; i < at.Salvo.Total; i++)
+            {
+                var marcada = i < at.Salvo.Marcadas.Length ? at.Salvo.Marcadas[i] : '-';
+                var correta = at.Salvo.Gabarito[i];
+                var acertou = marcada == correta;
+                <span class="chip @(acertou ? "ok" : "er")">
+                    @(i + 1) @(marcada == '*' ? "2+" : marcada.ToString()) @(acertou ? "✓" : "✗")
+                    @if (!acertou)
+                    {
+                        <small> gab. @correta</small>
+                    }
+                </span>
+            }
+        </div>
+        @if (at.Quadro is not null)
+        {
+            <img class="quadro" src="@at.Quadro" alt="Quadro de respostas lido" />
+        }
+
+        <div class="acoes">
+            @if (_veioDaCamera)
+            {
+                <button class="principal" @onclick="ProximaProva">Próxima prova ▶</button>
+                <button class="secundario" @onclick="LerDeNovo">Descartar e ler de novo</button>
+            }
+            else
+            {
+                <button class="principal" @onclick="() => IrPara(Tela.Inicio)">Voltar</button>
+            }
+        </div>
+    </div>
+}
+
+@* ======================= Resultados salvos ======================= *@
+@if (_tela == Tela.Resultados)
+{
+    <div class="tela">
+        <header class="com-voltar">
+            <button class="voltar" @onclick="VoltarDosResultados">←</button>
+            <div>
+                <h1>Resultados</h1>
+                <div class="sub">
+                    @Dados.Resultados.Count @(Dados.Resultados.Count == 1 ? "prova" : "provas")
+                    @if (Dados.Resultados.Count > 0)
+                    {
+                        <text> · média @Dados.Resultados.Average(r => r.Nota).ToString("0.0")</text>
+                    }
+                </div>
+            </div>
+        </header>
+        <main>
+            @if (Dados.Resultados.Count == 0)
+            {
+                <div class="cartao vazio">Nenhuma prova corrigida ainda.</div>
+            }
+            else
+            {
+                <div class="botoes duas">
+                    <button class="principal" @onclick="ExportarCsv">⬇ Exportar CSV</button>
+                    <button class="perigo" @onclick="ApagarTudo">Apagar todos</button>
+                </div>
+                <ul class="lista-resultados">
+                    @foreach (var r in Dados.Resultados.OrderByDescending(r => r.Numero))
+                    {
+                        <li @onclick="() => AbrirDetalhe(r)">
+                            <span class="num">@r.Numero</span>
+                            <span class="quem">
+                                <span class="@(r.Nome.Length == 0 ? "sem-nome" : "")">@(r.Nome.Length > 0 ? r.Nome : "sem nome")</span>
+                                <small>Prova @r.IdProva@(r.Matricula.Length > 0 ? $" · mat. {r.Matricula}" : "") · @r.Acertos/@r.Total</small>
+                            </span>
+                            <span class="nota">@r.Nota.ToString("0.0")</span>
+                        </li>
+                    }
+                </ul>
+            }
+        </main>
+    </div>
+}
+
+@* ======================= Detalhe de um resultado salvo ======================= *@
+@if (_tela == Tela.Detalhe && _detalhe is { } d)
+{
+    <div class="tela resultado">
+        <header class="com-voltar">
+            <button class="voltar" @onclick="() => IrPara(Tela.Resultados)">←</button>
+            <div><h1>Prova nº @d.Numero</h1><div class="sub">@d.Quando.ToString("dd/MM/yyyy HH:mm")</div></div>
+        </header>
+        <div class="nota-grande">
+            <div class="valor">@d.Nota.ToString("0.0")</div>
+            <div class="meio">@d.Acertos de @d.Total acertos</div>
+            <div class="det">Prova @d.IdProva@(d.Matricula.Length > 0 ? $" · matrícula {d.Matricula}" : "") · @d.EmBranco em branco</div>
+        </div>
+        <NomeAluno Resultado="d" Turma="Dados.Turma" AoMudar="NomeMudou" />
+        <div class="chips">
+            @for (int i = 0; i < d.Total; i++)
+            {
+                var marcada = i < d.Marcadas.Length ? d.Marcadas[i] : '-';
+                var correta = d.Gabarito[i];
+                <span class="chip @(marcada == correta ? "ok" : "er")">
+                    @(i + 1) @(marcada == '*' ? "2+" : marcada.ToString()) @(marcada == correta ? "✓" : "✗")
+                    @if (marcada != correta)
+                    {
+                        <small> gab. @correta</small>
+                    }
+                </span>
+            }
+        </div>
+        <div class="acoes">
+            <button class="principal" @onclick="() => IrPara(Tela.Resultados)">Voltar</button>
+            <button class="perigo secundario" @onclick="() => ExcluirResultado(d)">Excluir esta prova</button>
+        </div>
+    </div>
+}
+
+@* ======================= Lista da turma ======================= *@
+@if (_tela == Tela.Turma)
+{
+    <div class="tela">
+        <header class="com-voltar">
+            <button class="voltar" @onclick="() => IrPara(Tela.Inicio)">←</button>
+            <div><h1>Lista da turma</h1><div class="sub">Um aluno por linha; a matrícula é opcional</div></div>
+        </header>
+        <main>
+            <div class="cartao">
+                <textarea rows="12" placeholder="Ex.: 2024017; Maria Eduarda Santos" @bind="_textoTurma" @bind:event="oninput"></textarea>
+                <div class="nota-rodape">@ResumoTurma()</div>
+                <div class="botoes duas">
+                    <label class="botao">📄 Importar .txt/.csv
+                        <input type="file" accept=".txt,.csv,text/plain,text/csv" @ref="_inputTurma" @onchange="ImportarTurma" />
+                    </label>
+                    <button class="principal" @onclick="SalvarTurma">Salvar lista</button>
+                </div>
+                <div class="nota-rodape">Com a matrícula na lista e marcada em bolinhas na folha, o nome do aluno entra sozinho na correção.</div>
+            </div>
+        </main>
+    </div>
+}
+
+@code {
+    enum Tela { Inicio, Camera, Resultado, Resultados, Detalhe, Turma }
+
+    sealed record Atual(ResultadoSalvo Salvo, ResultadoSalvo? RepetidoDe, string? Quadro);
+
+    sealed class FotoLida
+    {
+        public required string Arquivo { get; init; }
+        public string Situacao { get; set; } = "na fila";
+        public string Classe { get; set; } = "";
+        public bool Pronta { get; set; }
+        public ResultadoSalvo? Resultado { get; set; }
+    }
+
+    Tela _tela = Tela.Inicio;
+    Tela _antesDosResultados = Tela.Inicio;
+    string _senha = "";
+    string _senhaDigitada = "";
+    bool _verSenha;
+    string? _erroInicio;
+    string? _erroSenha;
+    bool _painelSenha;
+    bool _lanterna, _lanternaLigada;
+    bool _veioDaCamera;
+    bool _aceitarMesma;
+    Atual? _atual;
+    ResultadoSalvo? _detalhe;
+    string _textoTurma = "";
+    readonly List<FotoLida> _fotos = [];
+    bool _fotosAndamento;
+    int _fotosTotal;
+
+    ElementReference _video, _contorno, _aviso, _inputFotos, _inputTurma, _inputSenhaCamera;
+    DotNetObjectReference<Home>? _ref;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _ref = DotNetObjectReference.Create(this);
+        await Dados.CarregarAsync();
+    }
+
+    void IrPara(Tela t)
+    {
+        if (t == Tela.Resultados && _tela != Tela.Resultados && _tela != Tela.Detalhe) _antesDosResultados = _tela;
+        if (_tela == Tela.Camera && t != Tela.Camera) _ = JS.InvokeVoidAsync("nc.parar");
+        _tela = t;
+    }
+
+    async Task VoltarDosResultados()
+    {
+        if (_antesDosResultados == Tela.Camera) await VoltarParaCamera();
+        else IrPara(Tela.Inicio);
+    }
+
+    // ---------------- senha ----------------
+
+    bool SenhaPronta()
+    {
+        if (_senhaDigitada.Length == 0) { _erroInicio = "Digite a senha usada ao gerar as provas."; return false; }
+        if (_senhaDigitada != _senha) { _senha = _senhaDigitada; Motor.Esquecer(); }
+        _erroInicio = null;
+        return true;
+    }
+
+    async Task SenhaTecla(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await AbrirCamera();
+    }
+
+    // ---------------- câmera ----------------
+
+    async Task AbrirCamera()
+    {
+        if (!SenhaPronta()) return;
+        _veioDaCamera = true;
+        await VoltarParaCamera();
+    }
+
+    async Task VoltarParaCamera()
+    {
+        _tela = Tela.Camera;
+        _painelSenha = false;
+        StateHasChanged();
+        await Task.Yield();
+        var r = await JS.InvokeAsync<RespostaCamera>("nc.ligarCamera", _video, _contorno, _aviso);
+        if (!r.Ok)
+        {
+            _tela = Tela.Inicio;
+            _erroInicio = (r.Erro ?? "Câmera indisponível.") + " Use \"Corrigir por fotos\": tire uma foto por prova.";
+            StateHasChanged();
+            return;
+        }
+        _lanterna = r.Lanterna;
+        await JS.InvokeVoidAsync("nc.aviso", "Aponte para o quadro GABARITO da prova.", "");
+        await JS.InvokeVoidAsync("nc.iniciar", _ref);
+    }
+
+    sealed record RespostaCamera(bool Ok, bool Lanterna, string? Erro);
+
+    async Task SairDaCamera()
+    {
+        await JS.InvokeVoidAsync("nc.desligarCamera");
+        _lanternaLigada = false;
+        _tela = Tela.Inicio;
+    }
+
+    async Task AlternarLanterna()
+    {
+        if (await JS.InvokeAsync<bool>("nc.lanterna", !_lanternaLigada)) _lanternaLigada = !_lanternaLigada;
+    }
+
+    async Task AbrirPainelSenha(string? erro)
+    {
+        await JS.InvokeVoidAsync("nc.parar");
+        _painelSenha = true;
+        _erroSenha = erro;
+        _senhaDigitada = _senha;
+        _focarSenha = true;
+        StateHasChanged();
+    }
+
+    bool _focarSenha;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // O campo só existe depois que o painel é desenhado.
+        if (_focarSenha && _painelSenha)
+        {
+            _focarSenha = false;
+            await JS.InvokeVoidAsync("nc.focar", _inputSenhaCamera);
+        }
+    }
+
+    async Task SenhaCameraTecla(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await ConfirmarSenhaCamera();
+    }
+
+    async Task ConfirmarSenhaCamera()
+    {
+        if (_senhaDigitada.Length == 0) { _erroSenha = "Digite a senha."; return; }
+        if (_senhaDigitada != _senha) { _senha = _senhaDigitada; Motor.Esquecer(); }
+        _painelSenha = false;
+        await JS.InvokeVoidAsync("nc.aviso", "Aponte para o quadro GABARITO da prova.", "");
+        await JS.InvokeVoidAsync("nc.iniciar", _ref);
+    }
+
+    /// <summary>Chamado pelo laço da câmera a cada quadro (pixels em tons de cinza).</summary>
+    [JSInvokable]
+    public async Task<object> Quadro(byte[] pixels, int largura, int altura)
+    {
+        var imagem = new ImagemCinza(largura, altura, pixels);
+        var a = await Motor.AnalisarAsync(imagem, _senha, aoVivo: true, aceitarMesmaFolha: _aceitarMesma);
+        double[]? cantos = a.Cantos?.SelectMany(p => new[] { p.X / largura, p.Y / altura }).ToArray();
+        var estado = a.Estado.ToString().ToLowerInvariant();
+
+        switch (a.Estado)
+        {
+            case EstadoLeitura.Pronto:
+                _aceitarMesma = false;
+                await JS.InvokeVoidAsync("nc.vibrar", 120);
+                await MostrarResultado(a, imagem);
+                return new { estado, mensagem = a.Mensagem, tipo = "lendo", cantos, parar = true };
+            case EstadoLeitura.SenhaIncorreta:
+                await AbrirPainelSenha(a.Mensagem);
+                return new { estado, mensagem = a.Mensagem, tipo = "alerta", cantos, parar = true };
+            default:
+                var tipo = a.Estado switch
+                {
+                    EstadoLeitura.Confirmando => "lendo",
+                    EstadoLeitura.MesmaFolha or EstadoLeitura.PoucaLuz or EstadoLeitura.CodigoInvalido => "alerta",
+                    _ => "",
+                };
+                return new { estado, mensagem = a.Mensagem, tipo, cantos, parar = false };
+        }
+    }
+
+    [JSInvokable]
+    public async Task Retomar()
+    {
+        if (_tela == Tela.Camera && !_painelSenha) await VoltarParaCamera();
+    }
+
+    async Task ProximaProva()
+    {
+        _atual = null;
+        await VoltarParaCamera();
+    }
+
+    async Task LerDeNovo()
+    {
+        if (_atual is { RepetidoDe: null } at) await Dados.RemoverAsync(at.Salvo);
+        _atual = null;
+        Motor.Esquecer();
+        await VoltarParaCamera();
+    }
+
+    // ---------------- resultado ----------------
+
+    async Task MostrarResultado(Analise a, ImagemCinza imagem)
+    {
+        var leitura = a.Leitura!;
+        var nome = LeitorFolha.Retificar(imagem, leitura.LayoutParaImagem, leitura.Layout.AreaNome, 3);
+        var recorte = await JS.InvokeAsync<string>("nc.jpeg", nome.Pixels, nome.Largura, nome.Altura, 0.75);
+        var quadro = await QuadroAnotado(a, imagem);
+
+        var repetido = Dados.Repetido(CorrecaoAoVivo.Assinatura(leitura));
+        if (repetido is null)
+        {
+            var salvo = await Dados.AdicionarAsync(a, recorte);
+            _atual = new Atual(salvo, null, quadro);
+        }
+        else
+        {
+            _pendente = (a, recorte);
+            _atual = new Atual(Previa(a, recorte), repetido, quadro);
+        }
+        _tela = Tela.Resultado;
+        StateHasChanged();
+    }
+
+    (Analise A, string Recorte)? _pendente;
+
+    /// <summary>Resultado mostrado sem guardar (folha repetida), até o professor decidir.</summary>
+    static ResultadoSalvo Previa(Analise a, string recorte) => new()
+    {
+        IdProva = a.Leitura!.IdProva,
+        Matricula = a.Leitura.Matricula ?? "",
+        Acertos = a.Correcao!.Acertos,
+        Total = a.Correcao.Total,
+        EmBranco = a.Correcao.EmBranco,
+        Anuladas = a.Correcao.Anuladas,
+        Nota = Math.Round(a.Correcao.Nota10, 2),
+        Marcadas = CorrecaoAoVivo.Assinatura(a.Leitura).Split('|')[2],
+        Gabarito = a.Gabarito!.Letras,
+        RecorteNome = recorte,
+    };
+
+    async Task SalvarRepetida()
+    {
+        if (_pendente is not { } p || _atual is null) return;
+        var salvo = await Dados.AdicionarAsync(p.A, p.Recorte);
+        _pendente = null;
+        _atual = _atual with { Salvo = salvo, RepetidoDe = null };
+    }
+
+    /// <summary>Quadro endireitado com verde = gabarito, vermelho = marcada errada, laranja = mais de uma.</summary>
+    async Task<string?> QuadroAnotado(Analise a, ImagemCinza imagem)
+    {
+        const double k = 2;
+        var leitura = a.Leitura!;
+        var layout = leitura.Layout;
+        var quadro = LeitorFolha.Retificar(imagem, leitura.LayoutParaImagem, new Retangulo(0, 0, LayoutGabarito.Largura, layout.Altura), k);
+        var r = (LayoutGabarito.RaioBolha + 2) * k;
+        var circulos = new List<double>();
+        void Circulo(int q, int alt, int cor)
+        {
+            var c = layout.Bolhas[q, alt];
+            circulos.AddRange([c.X * k, c.Y * k, r, cor]);
+        }
+        for (int q = 0; q < leitura.Marcacoes.Count; q++)
+        {
+            var m = leitura.Marcacoes[q];
+            if (m.Situacao == SituacaoMarcacao.Multipla)
+            {
+                for (int alt = 0; alt < m.Preenchimento.Length; alt++)
+                    if (m.Preenchimento[alt] >= LeitorFolha.LimiarMarcada) Circulo(q, alt, 2);
+                continue;
+            }
+            var certa = a.Gabarito!.Respostas[q];
+            Circulo(q, certa, 0);
+            if (m.Alternativa is int marcada && marcada != certa) Circulo(q, marcada, 1);
+        }
+        try
+        {
+            return await JS.InvokeAsync<string>("nc.quadroAnotado", quadro.Pixels, quadro.Largura, quadro.Altura, circulos);
+        }
+        catch (JSException)
+        {
+            return null;
+        }
+    }
+
+    async Task NomeMudou(ResultadoSalvo r)
+    {
+        if (_atual?.RepetidoDe is not null && ReferenceEquals(_atual.Salvo, r)) return;
+        await Dados.SalvarResultadosAsync();
+    }
+
+    void AbrirDetalhe(ResultadoSalvo r)
+    {
+        if (_tela != Tela.Resultados && _tela != Tela.Detalhe) _antesDosResultados = _tela;
+        _detalhe = r;
+        _tela = Tela.Detalhe;
+    }
+
+    async Task ExcluirResultado(ResultadoSalvo r)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Excluir a prova nº {r.Numero}{(r.Nome.Length > 0 ? $" ({r.Nome})" : "")}?")) return;
+        await Dados.RemoverAsync(r);
+        foreach (var f in _fotos.Where(f => f.Resultado == r)) f.Resultado = null;
+        _tela = Tela.Resultados;
+    }
+
+    async Task ExportarCsv() =>
+        await JS.InvokeVoidAsync("nc.baixar", $"notas-{DateTime.Now:yyyy-MM-dd-HHmm}.csv", Dados.Csv(), "text/csv;charset=utf-8");
+
+    async Task ApagarTudo()
+    {
+        if (!await JS.InvokeAsync<bool>("confirm",
+                $"Apagar os {Dados.Resultados.Count} resultados deste aparelho? Exporte o CSV antes se ainda precisar deles. Isso não pode ser desfeito.")) return;
+        await Dados.ApagarTudoAsync();
+        _fotos.Clear();
+        Motor.Esquecer();
+    }
+
+    // ---------------- fotos ----------------
+
+    async Task FotosEscolhidas()
+    {
+        if (!SenhaPronta()) return;
+        _veioDaCamera = false;
+        await JS.InvokeVoidAsync("nc.lerFotos", _inputFotos, _ref);
+    }
+
+    [JSInvokable]
+    public async Task Foto(string arquivo, int indice, int total, byte[]? pixels, int largura, int altura, string? erro)
+    {
+        if (indice == 1) { _fotos.Clear(); _fotosTotal = total; _fotosAndamento = true; }
+        var f = new FotoLida { Arquivo = arquivo, Situacao = "lendo…" };
+        _fotos.Add(f);
+        StateHasChanged();
+        await Task.Yield();
+
+        if (pixels is null || erro is not null)
+        {
+            f.Situacao = erro ?? "não foi possível abrir";
+            f.Classe = "er";
+        }
+        else
+        {
+            var imagem = new ImagemCinza(largura, altura, pixels);
+            var a = await Motor.AnalisarAsync(imagem, _senha, aoVivo: false);
+            if (a.Estado == EstadoLeitura.Pronto)
+            {
+                var repetido = Dados.Repetido(CorrecaoAoVivo.Assinatura(a.Leitura!));
+                if (repetido is not null)
+                {
+                    f.Situacao = $"já corrigida (nº {repetido.Numero})";
+                    f.Classe = "wa";
+                    f.Resultado = repetido;
+                }
+                else
+                {
+                    var nome = LeitorFolha.Retificar(imagem, a.Leitura!.LayoutParaImagem, a.Leitura.Layout.AreaNome, 3);
+                    var recorte = await JS.InvokeAsync<string>("nc.jpeg", nome.Pixels, nome.Largura, nome.Altura, 0.75);
+                    var salvo = await Dados.AdicionarAsync(a, recorte);
+                    f.Situacao = $"nota {salvo.Nota:0.0} ({salvo.Acertos}/{salvo.Total})" + (salvo.Nome.Length > 0 ? $" · {salvo.Nome}" : "");
+                    f.Classe = "ok";
+                    f.Resultado = salvo;
+                }
+            }
+            else
+            {
+                f.Situacao = a.Mensagem;
+                f.Classe = "er";
+            }
+        }
+        f.Pronta = true;
+        if (indice == total) _fotosAndamento = false;
+        StateHasChanged();
+    }
+
+    // ---------------- turma ----------------
+
+    void AbrirTurma()
+    {
+        _textoTurma = string.Join('\n', Dados.Turma.Select(a => a.Matricula.Length > 0 ? $"{a.Matricula}; {a.Nome}" : a.Nome));
+        _tela = Tela.Turma;
+    }
+
+    string ResumoTurma()
+    {
+        var lista = NomesAlunos.LerLista(_textoTurma);
+        var comMatricula = lista.Count(a => a.Matricula.Length > 0);
+        return lista.Count == 0 ? "Nenhum aluno." : $"{lista.Count} aluno(s), {comMatricula} com matrícula.";
+    }
+
+    async Task ImportarTurma()
+    {
+        var texto = await JS.InvokeAsync<string?>("nc.lerTexto", _inputTurma);
+        if (texto is not null) _textoTurma = texto;
+    }
+
+    async Task SalvarTurma()
+    {
+        // Nomes digitados todos em minúsculas ou maiúsculas ficam "Maria Eduarda dos Santos".
+        var lista = NomesAlunos.LerLista(_textoTurma)
+            .Select(a => a.Nome == a.Nome.ToLowerInvariant() || a.Nome == a.Nome.ToUpperInvariant() ? a with { Nome = NomesAlunos.Capitalizar(a.Nome) } : a)
+            .ToList();
+        await Dados.SalvarTurmaAsync(lista);
+        // Resultados sem nome digitado à mão ganham o nome pela matrícula.
+        foreach (var r in Dados.Resultados.Where(r => r.OrigemNome != "digitado"))
+        {
+            var aluno = NomesAlunos.PorMatricula(r.Matricula, lista);
+            if (aluno is not null) { r.Nome = aluno.Nome; r.OrigemNome = "matricula"; }
+        }
+        await Dados.SalvarResultadosAsync();
+        _tela = Tela.Inicio;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { await JS.InvokeVoidAsync("nc.desligarCamera"); } catch (JSDisconnectedException) { }
+        _ref?.Dispose();
+    }
+}

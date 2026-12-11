@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>NotaCerta</title>
+<style>
+  :root { --bg:#f3f5f9; --card:#fff; --tx:#1b2330; --sub:#5a6577; --bd:#d6dce6; --ac:#2459c4; --ok:#1e7d3a; --er:#b42318; --wa:#a15c00; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#15181e; --card:#1f232b; --tx:#e6e9ef; --sub:#9aa4b5; --bd:#3b4250; --ac:#4c82f0; --ok:#5ccb7d; --er:#ff7a6e; --wa:#f0b35a; }
+  }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--tx); }
+  header { padding:18px 16px 6px; }
+  h1 { margin:0; font-size:20px; }
+  .sub { color:var(--sub); font-size:14px; margin-top:2px; }
+  main { padding:8px 16px 120px; }
+  .dica { background:var(--card); border:1px solid var(--bd); border-radius:12px; padding:12px 14px; font-size:14px; color:var(--sub); }
+  .botoes { display:grid; gap:10px; margin:14px 0; }
+  label.botao, button { display:flex; align-items:center; justify-content:center; gap:8px; min-height:54px; border-radius:12px;
+    border:1px solid var(--bd); background:var(--card); color:var(--tx); font-size:17px; font-weight:600; cursor:pointer; font-family:inherit; }
+  label.principal, button.principal { background:var(--ac); border-color:var(--ac); color:#fff; }
+  button:disabled { opacity:.5; }
+  input[type=file] { display:none; }
+  input[type=password], input[type=text] { width:100%; min-height:50px; border-radius:12px; border:1px solid var(--bd); background:var(--bg);
+    color:var(--tx); font-size:18px; padding:0 14px; font-family:inherit; }
+  .resumo { font-size:14px; color:var(--sub); margin:4px 2px 8px; }
+  ul { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
+  li { display:flex; gap:12px; align-items:center; background:var(--card); border:1px solid var(--bd); border-radius:12px; padding:8px; }
+  li img { width:56px; height:56px; object-fit:cover; border-radius:8px; flex:none; background:var(--bg); }
+  li .t { font-size:14px; }
+  li .m { font-size:13px; color:var(--sub); }
+  .ok { color:var(--ok) !important; } .er { color:var(--er) !important; } .wa { color:var(--wa) !important; }
+  li button { min-height:36px; font-size:14px; padding:0 12px; margin-left:auto; }
+  footer { position:fixed; left:0; right:0; bottom:0; padding:12px 16px calc(12px + env(safe-area-inset-bottom)); background:var(--bg); border-top:1px solid var(--bd); }
+  footer button { width:100%; background:var(--ok); border-color:var(--ok); color:#fff; }
+  .oculto { display:none !important; }
+  .erro-geral { color:var(--er); font-weight:600; margin:10px 2px; }
+  .campo-senha { margin:12px 0 0; }
+  .campo-senha label { display:block; font-size:14px; font-weight:600; margin:0 2px 6px; }
+
+  /* ---------- câmera ao vivo ---------- */
+  #camera { position:fixed; inset:0; background:#000; color:#fff; overflow:hidden; }
+  #video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:contrast(1.4) brightness(1.05); }
+  #contorno { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  .topo { position:absolute; left:0; right:0; top:0; padding:calc(10px + env(safe-area-inset-top)) 12px 10px;
+    background:linear-gradient(#000c, #0000); display:flex; align-items:center; gap:10px; }
+  .topo .nome { font-weight:700; font-size:16px; }
+  .topo .cont { margin-left:auto; font-size:14px; background:#ffffff26; padding:4px 10px; border-radius:20px; white-space:nowrap; }
+  #aviso { position:absolute; left:12px; right:12px; top:calc(58px + env(safe-area-inset-top)); text-align:center; }
+  #aviso span { display:inline-block; background:#000b; padding:8px 14px; border-radius:20px; font-size:15px; font-weight:600; }
+  #aviso.lendo span { background:#1e7d3ae6; }
+  #aviso.alerta span { background:#a15c00e6; }
+  .base { position:absolute; left:0; right:0; bottom:0; padding:12px 12px calc(14px + env(safe-area-inset-bottom));
+    background:linear-gradient(#0000, #000c); display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+  .base button { min-height:46px; padding:0 16px; font-size:15px; background:#ffffff26; border-color:#ffffff40; color:#fff; }
+  .base button.ativo { background:#f0b35a; border-color:#f0b35a; color:#000; }
+  #outraFolha { background:var(--ac); border-color:var(--ac); }
+
+  .painel { position:fixed; left:0; right:0; bottom:0; background:var(--card); color:var(--tx); border-radius:18px 18px 0 0;
+    padding:18px 16px calc(18px + env(safe-area-inset-bottom)); box-shadow:0 -6px 30px #0006; }
+  /* A senha fica no alto, logo abaixo do aviso: embaixo, o teclado do celular a cobria. */
+  #painelSenha { position:absolute; bottom:auto; top:calc(108px + env(safe-area-inset-top)); left:12px; right:12px;
+    border-radius:18px; padding:16px; box-shadow:0 8px 30px #0008; max-height:calc(100% - 130px); overflow:auto; }
+  .painel h2 { margin:0 0 4px; font-size:19px; }
+  .painel .botoes { margin:14px 0 0; }
+  .msg-erro { color:var(--er); font-weight:600; font-size:14px; margin:8px 2px 0; }
+
+  #resultado { position:fixed; inset:0; overflow:auto; background:var(--bg); padding:calc(14px + env(safe-area-inset-top)) 16px 150px; }
+  .nota { background:var(--card); border:1px solid var(--bd); border-radius:16px; padding:16px; text-align:center; }
+  .nota .grande { font-size:44px; font-weight:800; line-height:1.1; }
+  .nota .nomeAluno { font-size:19px; font-weight:700; margin-bottom:6px; overflow-wrap:anywhere; }
+  .nota .nomeAluno.duvida { color:#b45309; }
+  .nota .meio { font-size:18px; font-weight:600; margin-top:2px; }
+  .nota .det { color:var(--sub); font-size:14px; margin-top:6px; }
+  .avisos { margin:10px 0 0; padding:10px 12px; border-radius:12px; background:#f0b35a26; color:var(--wa); font-size:14px; font-weight:600; }
+  .avisos div + div { margin-top:4px; }
+  .itens { display:flex; flex-wrap:wrap; gap:6px; margin:14px 0; }
+  .chip { border-radius:10px; padding:6px 9px; font-size:14px; font-weight:700; border:1px solid var(--bd); background:var(--card); }
+  .chip.ok { border-color:var(--ok); }
+  .chip.er { border-color:var(--er); }
+  .chip small { font-weight:500; color:var(--sub); }
+  #imgResultado { width:100%; border-radius:12px; background:#fff; display:block; }
+  .acoes { position:fixed; left:0; right:0; bottom:0; padding:12px 16px calc(12px + env(safe-area-inset-bottom)); background:var(--bg);
+    border-top:1px solid var(--bd); display:grid; gap:8px; }
+  .acoes button { width:100%; }
+  .acoes .secundario { min-height:44px; font-size:15px; }
+</style>
+</head>
+<body>
+<!-- Modo fotos: importação de questões, ou correção quando a câmera ao vivo não está disponível. -->
+<div id="modoFotos" class="oculto">
+  <header>
+    <h1>NotaCerta</h1>
+    <div class="sub" id="titulo">Conectando ao computador…</div>
+  </header>
+  <main>
+    <div class="dica" id="dica"></div>
+    <div class="campo-senha oculto" id="campoSenhaFotos">
+      <label for="senhaFotos">Senha usada ao gerar as provas</label>
+      <input type="password" id="senhaFotos" autocomplete="off">
+    </div>
+    <div class="botoes">
+      <label class="botao principal">📷 Tirar foto
+        <input type="file" id="arqCamera" accept="image/*" capture="environment">
+      </label>
+      <label class="botao">🖼️ Escolher fotos da galeria
+        <input type="file" id="galeria" accept="image/*" multiple>
+      </label>
+    </div>
+    <div class="resumo" id="resumo"></div>
+    <div class="erro-geral oculto" id="erroGeral"></div>
+    <ul id="lista"></ul>
+  </main>
+  <footer class="oculto" id="rodape"><button id="concluir">✔ Concluir envio</button></footer>
+</div>
+
+<!-- Modo câmera ao vivo (correção). -->
+<div id="camera" class="oculto">
+  <video id="video" playsinline muted autoplay></video>
+  <canvas id="contorno"></canvas>
+  <div class="topo">
+    <div class="nome">NotaCerta</div>
+    <div class="cont" id="contador">0 corrigidas</div>
+  </div>
+  <div id="aviso"><span id="avisoTexto">Ligando a câmera…</span></div>
+  <div class="base">
+    <button id="outraFolha" class="oculto">É outra folha: corrigir</button>
+    <button id="btnLanterna" class="oculto">🔦 Lanterna</button>
+    <button id="btnSenha">🔑 Senha</button>
+  </div>
+
+  <div class="painel oculto" id="painelSenha">
+    <h2>Senha das provas</h2>
+    <div class="sub">A mesma usada ao gerar as provas. Ela fica só neste celular e no computador, enquanto a correção estiver aberta.</div>
+    <input type="password" id="senha" autocomplete="off" style="margin-top:12px" enterkeyhint="go">
+    <div class="msg-erro oculto" id="erroSenha"></div>
+    <div class="botoes"><button class="principal" id="btnComecar">Começar a corrigir</button></div>
+  </div>
+</div>
+
+<!-- Resultado de uma prova. -->
+<div id="resultado" class="oculto">
+  <div class="nota">
+    <div class="nomeAluno oculto" id="rNome"></div>
+    <div class="grande" id="rNota"></div>
+    <div class="meio" id="rAcertos"></div>
+    <div class="det" id="rDet"></div>
+  </div>
+  <div class="avisos oculto" id="rAvisos"></div>
+  <div class="itens" id="rItens"></div>
+  <img id="imgResultado" alt="Quadro de respostas lido" class="oculto">
+  <div class="acoes">
+    <button class="principal" id="btnProxima">Próxima prova ▶</button>
+    <button class="secundario" id="btnRefazer">Ler esta de novo</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+// Esta página só captura imagens e as envia. Toda a leitura e correção acontece no computador.
+const MAIOR_LADO = 2560;        // fotos (modo fotos)
+const LADO_QUADRO = 1600;       // quadros da câmera ao vivo
+// Realce da imagem da câmera: mais contraste deixa os quadrados pretos e as bolinhas marcadas mais
+// separados do papel. O PC ainda corrige sombra e pouca luz por conta própria.
+const FILTRO_REALCE = "contrast(1.4) brightness(1.05)";
+const PAUSA_QUADROS = 120;      // ms entre o fim de uma leitura e o próximo quadro
+const $ = id => document.getElementById(id);
+const chaveSenha = "nc-senha:" + location.pathname;
+const dispositivo = (sessionStorage.getItem("nc-disp") || (() => {
+  const d = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, "0")).join("");
+  sessionStorage.setItem("nc-disp", d); return d;
+})());
+
+let modo = "correcao";
+let senha = sessionStorage.getItem(chaveSenha) || "";
+let titulo = "";
+
+async function iniciar() {
+  let info;
+  try {
+    const r = await fetch("info", { cache: "no-store" });
+    if (!r.ok) throw new Error();
+    info = await r.json();
+  } catch {
+    mostrarModoFotos();
+    $("titulo").textContent = "Sem conexão com o computador";
+    mostrarErro("Esta sessão foi encerrada ou o link está incompleto. Gere um novo QR Code no NotaCerta.");
+    return;
+  }
+  modo = info.modo;
+  titulo = info.titulo || "";
+  const podeAoVivo = modo === "correcao" && info.cameraAoVivo && window.isSecureContext && navigator.mediaDevices?.getUserMedia;
+  if (podeAoVivo) iniciarAoVivo();
+  else mostrarModoFotos(modo === "correcao" && !window.isSecureContext
+    ? "Por este link (rede local, sem https) o navegador não libera a câmera ao vivo. Tire uma foto por prova."
+    : null);
+}
+
+// =====================================================================
+// Câmera ao vivo
+// =====================================================================
+let stream = null, rodando = false, geracao = 0, aceitarMesma = false, ultimoId = null, corrigidas = 0, wakeLock = null;
+const video = $("video"), contorno = $("contorno");
+
+async function iniciarAoVivo() {
+  $("camera").classList.remove("oculto");
+  if (!senha) abrirSenha();
+  await ligarCamera();
+  if (senha) continuar();
+}
+
+async function ligarCamera() {
+  if (stream && stream.getVideoTracks().some(t => t.readyState === "live")) return true;
+  aviso("Ligando a câmera…");
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+    });
+  } catch (e) {
+    stream = null;
+    $("camera").classList.add("oculto");
+    mostrarModoFotos("Não foi possível usar a câmera ao vivo (" + (e && e.name === "NotAllowedError" ? "permissão negada" : "câmera indisponível") +
+      "). Você pode tirar uma foto por prova.");
+    return false;
+  }
+  video.srcObject = stream;
+  try { await video.play(); } catch { }
+  const trilha = stream.getVideoTracks()[0];
+  try {
+    const cap = trilha.getCapabilities?.();
+    if (cap && cap.torch) $("btnLanterna").classList.remove("oculto");
+    if (cap && cap.focusMode && cap.focusMode.includes("continuous")) await trilha.applyConstraints({ advanced: [{ focusMode: "continuous" }] });
+  } catch { }
+  await realcarNaCamera(trilha);
+  manterTelaLigada();
+  return true;
+}
+
+// Pede à própria câmera mais contraste e nitidez, quando o aparelho deixa ajustar (Chrome no Android
+// costuma deixar; o iPhone não). Cada ajuste vai separado: um recusado não impede os outros.
+async function realcarNaCamera(trilha) {
+  let cap;
+  try { cap = trilha.getCapabilities?.(); } catch { }
+  if (!cap) return;
+  const faixa = (c, fracao) => c && typeof c.max === "number" && c.max > c.min ? c.min + (c.max - c.min) * fracao : null;
+  const ajustes = [];
+  const contraste = faixa(cap.contrast, 0.75);
+  if (contraste !== null) ajustes.push({ contrast: contraste });
+  const nitidez = faixa(cap.sharpness, 0.8);
+  if (nitidez !== null) ajustes.push({ sharpness: nitidez });
+  if (cap.exposureMode && cap.exposureMode.includes("continuous")) ajustes.push({ exposureMode: "continuous" });
+  if (cap.whiteBalanceMode && cap.whiteBalanceMode.includes("continuous")) ajustes.push({ whiteBalanceMode: "continuous" });
+  for (const a of ajustes) { try { await trilha.applyConstraints({ advanced: [a] }); } catch { } }
+}
+
+async function manterTelaLigada() {
+  try { if (!wakeLock && navigator.wakeLock) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => wakeLock = null); } } catch { }
+}
+
+function abrirSenha(erro) {
+  parar();
+  $("painelSenha").classList.remove("oculto");
+  $("senha").value = senha;
+  const e = $("erroSenha");
+  if (erro) { e.textContent = erro; e.classList.remove("oculto"); } else e.classList.add("oculto");
+  setTimeout(() => $("senha").focus(), 50);
+}
+
+function confirmarSenha() {
+  const s = $("senha").value;
+  if (!s) { $("senha").focus(); return; }
+  senha = s;
+  sessionStorage.setItem(chaveSenha, s);
+  $("painelSenha").classList.add("oculto");
+  $("senha").blur();
+  continuar();
+}
+
+async function continuar() {
+  $("resultado").classList.add("oculto");
+  $("camera").classList.remove("oculto");
+  if (!await ligarCamera()) return;
+  if (!senha) { abrirSenha(); return; }
+  aviso("Aponte para o quadro GABARITO da prova.");
+  if (!rodando) { rodando = true; laco(geracao); }
+}
+
+function parar() { rodando = false; geracao++; }   // a geração impede dois laços ao mesmo tempo
+
+async function laco(g) {
+  const ativo = () => rodando && g === geracao;
+  while (ativo()) {
+    if (!video.videoWidth) { await esperar(200); continue; }
+    const blob = await capturar();
+    let r;
+    try {
+      const resp = await fetch("quadro", {
+        method: "POST", body: blob,
+        headers: { "Content-Type": "image/jpeg", "X-Senha": encodeURIComponent(senha), "X-Dispositivo": dispositivo, "X-Aceitar": aceitarMesma ? "1" : "0" },
+      });
+      if (resp.status === 404) { parar(); aviso("A correção foi fechada no computador.", "alerta"); desenhar(null); return; }
+      if (!resp.ok) throw new Error();
+      r = await resp.json();
+    } catch {
+      aviso("Sem conexão com o computador… tentando de novo.", "alerta");
+      await esperar(1200);
+      continue;
+    }
+    if (!ativo()) break;
+    tratar(r);
+    if (ativo()) await esperar(PAUSA_QUADROS);
+  }
+}
+
+function tratar(r) {
+  desenhar(r.cantos, r.estado);
+  $("outraFolha").classList.toggle("oculto", r.estado !== "mesmafolha");
+  switch (r.estado) {
+    case "pronto": parar(); aceitarMesma = false; mostrarResultado(r); break;
+    case "senhaincorreta": abrirSenha(r.mensagem); break;
+    case "encerrada": parar(); aviso(r.mensagem, "alerta"); break;
+    case "confirmando": aviso(r.mensagem, "lendo"); break;
+    case "mesmafolha": case "poucaluz": case "codigoinvalido": aviso(r.mensagem, "alerta"); break;
+    default: aviso(r.mensagem);
+  }
+}
+
+async function capturar() {
+  const w = video.videoWidth, h = video.videoHeight;
+  const k = Math.min(1, LADO_QUADRO / Math.max(w, h));
+  const c = capturar.canvas || (capturar.canvas = document.createElement("canvas"));
+  c.width = Math.round(w * k); c.height = Math.round(h * k);
+  const g = c.getContext("2d");
+  // Mesmo realce que aparece na tela, aplicado à imagem enviada ao PC (onde o navegador suporta).
+  if ("filter" in g) g.filter = FILTRO_REALCE;
+  g.drawImage(video, 0, 0, c.width, c.height);
+  if ("filter" in g) g.filter = "none";
+  return await new Promise(res => c.toBlob(res, "image/jpeg", 0.85));
+}
+
+// Contorno dos 4 quadrados sobre o vídeo (o vídeo usa object-fit: cover).
+function desenhar(cantos, estado) {
+  const dpr = window.devicePixelRatio || 1;
+  const W = contorno.clientWidth, H = contorno.clientHeight;
+  contorno.width = W * dpr; contorno.height = H * dpr;
+  const g = contorno.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, W, H);
+  if (!cantos || cantos.length !== 8 || !video.videoWidth) return;
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const s = Math.max(W / vw, H / vh), ox = (W - vw * s) / 2, oy = (H - vh * s) / 2;
+  g.beginPath();
+  for (let i = 0; i < 4; i++) {
+    const x = ox + cantos[2 * i] * vw * s, y = oy + cantos[2 * i + 1] * vh * s;
+    i ? g.lineTo(x, y) : g.moveTo(x, y);
+  }
+  g.closePath();
+  g.lineWidth = 4;
+  g.strokeStyle = estado === "senhaincorreta" || estado === "codigoinvalido" ? "#ff7a6e" : estado === "mesmafolha" ? "#f0b35a" : "#5ccb7d";
+  g.fillStyle = "#5ccb7d22";
+  g.fill(); g.stroke();
+}
+
+function aviso(texto, tipo) {
+  $("avisoTexto").textContent = texto;
+  $("aviso").className = tipo || "";
+}
+
+function mostrarResultado(r) {
+  ultimoId = r.id;
+  corrigidas++;
+  $("contador").textContent = corrigidas + (corrigidas === 1 ? " corrigida" : " corrigidas");
+  navigator.vibrate?.(120);
+  const nota = (r.nota ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  $("rNota").textContent = nota;
+  const nome = $("rNome");
+  nome.textContent = r.nome ? r.nome + (r.nomeSeguro ? "" : " (confira)") : "";
+  nome.classList.toggle("oculto", !r.nome);
+  nome.classList.toggle("duvida", !!r.nome && !r.nomeSeguro);
+  $("rAcertos").textContent = r.acertos + " de " + r.total + " acertos";
+  $("rDet").textContent = "Prova " + r.idProva + (r.matricula ? " · matrícula " + r.matricula : "") +
+    " · " + r.emBranco + " em branco" + (r.anuladas ? " · " + r.anuladas + " anulada(s)" : "");
+  const av = $("rAvisos");
+  av.replaceChildren(...(r.avisos || []).map(t => { const d = document.createElement("div"); d.textContent = "⚠ " + t; return d; }));
+  av.classList.toggle("oculto", !(r.avisos && r.avisos.length));
+  $("rItens").replaceChildren(...(r.itens || []).map(i => {
+    const s = document.createElement("span");
+    s.className = "chip " + (i.acertou ? "ok" : "er");
+    s.textContent = i.numero + " " + i.marcada + (i.acertou ? " ✓" : " ✗");
+    if (!i.acertou) { const sm = document.createElement("small"); sm.textContent = " gab. " + i.correta; s.appendChild(sm); }
+    return s;
+  }));
+  const img = $("imgResultado");
+  if (r.imagem) { img.src = r.imagem; img.classList.remove("oculto"); } else img.classList.add("oculto");
+  $("btnRefazer").disabled = false;
+  $("camera").classList.add("oculto");
+  $("resultado").classList.remove("oculto");
+  $("resultado").scrollTop = 0;
+}
+
+async function refazer() {
+  $("btnRefazer").disabled = true;
+  if (ultimoId) {
+    try {
+      const r = await fetch("descartar/" + encodeURIComponent(ultimoId), { method: "POST", headers: { "X-Dispositivo": dispositivo } });
+      if (r.ok) { corrigidas = Math.max(0, corrigidas - 1); $("contador").textContent = corrigidas + (corrigidas === 1 ? " corrigida" : " corrigidas"); }
+    } catch { }
+  }
+  ultimoId = null;
+  continuar();
+}
+
+const esperar = ms => new Promise(r => setTimeout(r, ms));
+
+$("btnComecar").addEventListener("click", confirmarSenha);
+$("senha").addEventListener("keydown", e => { if (e.key === "Enter") confirmarSenha(); });
+$("btnSenha").addEventListener("click", () => abrirSenha());
+$("btnProxima").addEventListener("click", () => { ultimoId = null; continuar(); });
+$("btnRefazer").addEventListener("click", refazer);
+$("outraFolha").addEventListener("click", () => { aceitarMesma = true; $("outraFolha").classList.add("oculto"); aviso("Lendo…", "lendo"); });
+$("btnLanterna").addEventListener("click", async () => {
+  const t = stream?.getVideoTracks()[0]; if (!t) return;
+  const ligar = !$("btnLanterna").classList.contains("ativo");
+  try { await t.applyConstraints({ advanced: [{ torch: ligar }] }); $("btnLanterna").classList.toggle("ativo", ligar); } catch { }
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { if (rodando) { parar(); laco.retomar = true; } }
+  else if (laco.retomar) { laco.retomar = false; continuar(); }
+  if (!document.hidden && !$("camera").classList.contains("oculto")) manterTelaLigada();
+});
+window.addEventListener("resize", () => desenhar(null));
+
+// =====================================================================
+// Modo fotos
+// =====================================================================
+const itens = [];          // { el, arquivo, idServidor, estado }
+let fila = Promise.resolve();
+
+function mostrarModoFotos(observacao) {
+  $("modoFotos").classList.remove("oculto");
+  $("titulo").textContent = (modo === "correcao" ? "Correção de provas" : "Importar questões") + (titulo ? " · " + titulo : "");
+  $("dica").innerHTML = modo === "correcao"
+    ? "Uma foto por prova. Enquadre o quadro <b>GABARITO</b> inteiro, com os <b>4 quadrados pretos</b> visíveis, a folha apoiada numa superfície plana e boa luz. Cada foto é enviada na hora; você pode tirar todas em sequência."
+    : "Fotografe as páginas <b>na ordem</b>, uma por foto, com a página inteira enquadrada e boa luz. Ao terminar, toque em <b>Concluir envio</b>.";
+  if (observacao) { const p = document.createElement("p"); p.style.margin = "8px 0 0"; p.className = "wa"; p.textContent = observacao; $("dica").appendChild(p); }
+  if (modo === "importacao") $("rodape").classList.remove("oculto");
+  if (modo === "correcao") { $("campoSenhaFotos").classList.remove("oculto"); $("senhaFotos").value = senha; }
+}
+
+function mostrarErro(msg) { const e = $("erroGeral"); e.textContent = msg; e.classList.remove("oculto"); }
+
+function adicionar(arquivos) {
+  if (modo === "correcao") {
+    senha = $("senhaFotos").value;
+    if (!senha) { mostrarErro("Digite a senha antes de enviar as fotos."); $("senhaFotos").focus(); return; }
+    sessionStorage.setItem(chaveSenha, senha);
+    $("erroGeral").classList.add("oculto");
+  }
+  for (const arquivo of arquivos) {
+    const el = document.createElement("li");
+    el.innerHTML = '<img alt=""><div><div class="t"></div><div class="m">Na fila…</div></div>';
+    el.querySelector(".t").textContent = "Foto " + (itens.length + 1);
+    el.querySelector("img").src = URL.createObjectURL(arquivo);
+    $("lista").prepend(el);
+    const item = { el, arquivo, idServidor: null, estado: "fila", senha };
+    itens.push(item);
+    fila = fila.then(() => enviar(item));
+  }
+  atualizarResumo();
+}
+
+async function reduzir(arquivo) {
+  let bmp;
+  try { bmp = await createImageBitmap(arquivo, { imageOrientation: "from-image" }); }
+  catch { return arquivo; }                       // formato que o navegador não abre: envia como está
+  const k = Math.min(1, MAIOR_LADO / Math.max(bmp.width, bmp.height));
+  const realcar = modo === "correcao";             // folhas de gabarito: mais contraste; importação: foto como está
+  if (!realcar && k === 1 && arquivo.type === "image/jpeg" && arquivo.size < 6e6) { bmp.close?.(); return arquivo; }
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  const g = c.getContext("2d");
+  if (realcar && "filter" in g) g.filter = FILTRO_REALCE;
+  g.drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close?.();
+  return await new Promise(res => c.toBlob(b => res(b || arquivo), "image/jpeg", 0.9));
+}
+
+async function enviar(item) {
+  const msg = item.el.querySelector(".m");
+  item.estado = "enviando";
+  msg.className = "m"; msg.textContent = "Preparando…";
+  let corpo;
+  try { corpo = await reduzir(item.arquivo); } catch { corpo = item.arquivo; }
+  for (let tentativa = 1; tentativa <= 4; tentativa++) {
+    msg.textContent = tentativa === 1 ? "Enviando…" : "Enviando de novo (" + tentativa + "/4)…";
+    try {
+      const r = await fetch("foto", { method: "POST", headers: { "Content-Type": corpo.type || "image/jpeg", "X-Senha": encodeURIComponent(item.senha || "") }, body: corpo });
+      if (r.status === 404) { item.estado = "erro"; msg.className = "m er"; msg.textContent = "Sessão encerrada no computador."; atualizarResumo(); return; }
+      if (!r.ok) throw new Error(await r.text());
+      item.idServidor = (await r.json()).id;
+      item.estado = "enviada";
+      msg.className = "m ok"; msg.textContent = "Enviada ✓ · aguardando o computador";
+      atualizarResumo();
+      agendarStatus();
+      return;
+    } catch {
+      await new Promise(r => setTimeout(r, 1500 * tentativa));
+    }
+  }
+  item.estado = "erro";
+  msg.className = "m er"; msg.textContent = "Falha no envio.";
+  const b = document.createElement("button"); b.textContent = "Tentar de novo";
+  b.onclick = () => { b.remove(); fila = fila.then(() => enviar(item)); };
+  item.el.appendChild(b);
+  atualizarResumo();
+}
+
+let timerStatus = null;
+function agendarStatus() { if (!timerStatus) timerStatus = setTimeout(consultarStatus, 1500); }
+
+async function consultarStatus() {
+  timerStatus = null;
+  try {
+    const r = await fetch("status", { cache: "no-store" });
+    if (!r.ok) return;
+    const lista = await r.json();
+    const porId = new Map(lista.map(s => [s.id, s]));
+    let pendentes = 0;
+    for (const item of itens) {
+      if (!item.idServidor) { if (item.estado === "fila" || item.estado === "enviando") pendentes++; continue; }
+      const s = porId.get(item.idServidor);
+      if (!s) continue;
+      const msg = item.el.querySelector(".m");
+      msg.textContent = s.mensagem;
+      msg.className = "m " + (s.estado === "concluida" ? "ok" : s.estado === "erro" ? "er" : "wa");
+      if (s.estado !== "concluida" && s.estado !== "erro") pendentes++;
+    }
+    atualizarResumo();
+    if (pendentes > 0) agendarStatus();
+  } catch { agendarStatus(); }
+}
+
+function atualizarResumo() {
+  const enviadas = itens.filter(i => i.idServidor).length;
+  const erro = itens.filter(i => i.estado === "erro").length;
+  $("resumo").textContent = itens.length === 0 ? "" :
+    enviadas + " de " + itens.length + " foto(s) enviada(s)" + (erro ? " · " + erro + " com falha" : "");
+}
+
+$("arqCamera").addEventListener("change", e => { adicionar([...e.target.files]); e.target.value = ""; });
+$("galeria").addEventListener("change", e => { adicionar([...e.target.files]); e.target.value = ""; });
+$("concluir").addEventListener("click", async () => {
+  await fila;
+  try {
+    await fetch("concluir", { method: "POST" });
+    $("concluir").textContent = "✔ Envio concluído — veja o computador";
+    $("concluir").disabled = true;
+  } catch { mostrarErro("Não foi possível avisar o computador. Tente de novo."); }
+});
+window.addEventListener("beforeunload", e => { if (itens.some(i => i.estado === "fila" || i.estado === "enviando")) { e.preventDefault(); e.returnValue = ""; } });
+
+iniciar();
+</script>
+</body>
+</html>

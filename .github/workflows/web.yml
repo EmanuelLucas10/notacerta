@@ -1,0 +1,54 @@
+# Publica o site de correção (src/NotaCerta.Web) no GitHub Pages a cada envio para a branch main.
+# Antes de usar: no GitHub, Settings → Pages → Source: "GitHub Actions".
+name: Site de correção
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/NotaCerta.Web/**"
+      - "src/NotaCerta.Core/**"
+      - ".github/workflows/web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Compilar
+        run: dotnet publish src/NotaCerta.Web -c Release -o saida
+
+      - name: Ajustar para o endereço do GitHub Pages
+        run: |
+          cd saida/wwwroot
+          repo="${{ github.event.repository.name }}"
+          # Em usuario.github.io o site fica na raiz; nos outros repositórios, em /nome-do-repositorio/.
+          if [[ "$repo" == *.github.io ]]; then base="/"; else base="/$repo/"; fi
+          sed -i "s|<base href=\"/\" />|<base href=\"$base\" />|" index.html
+          cp index.html 404.html
+          touch .nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: saida/wwwroot
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

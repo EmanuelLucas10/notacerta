@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/NotaCerta.App/NotaCerta.App.csproj" />
+    <Project Path="src/NotaCerta.Celular/NotaCerta.Celular.csproj" />
+    <Project Path="src/NotaCerta.Core/NotaCerta.Core.csproj" />
+    <Project Path="src/NotaCerta.Web/NotaCerta.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/NotaCerta.Tests/NotaCerta.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,27 @@
+<Window x:Class="NotaCerta.EnviarAoBancoWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Adicionar ao banco — NotaCerta" Width="460" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource CorFundo}" Foreground="{DynamicResource CorTexto}"
+        FontFamily="Segoe UI" FontSize="13.5" FocusManager.FocusedElement="{Binding ElementName=CmbDisciplina}">
+    <StackPanel Margin="20">
+        <TextBlock x:Name="TxtTitulo" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock Text="Disciplina" Style="{StaticResource Rotulo}" Margin="0,12,0,4"/>
+        <ComboBox x:Name="CmbDisciplina" IsEditable="True"/>
+        <TextBlock Text="Conteúdo (opcional)" Style="{StaticResource Rotulo}" Margin="0,10,0,4"/>
+        <ComboBox x:Name="CmbConteudo" IsEditable="True" DropDownOpened="CmbConteudo_DropDownOpened"/>
+        <CheckBox x:Name="ChkSoSem" Margin="0,12,0,0">
+            <TextBlock x:Name="TxtSoSem" TextWrapping="Wrap"/>
+        </CheckBox>
+        <TextBlock Style="{StaticResource Dica}" Margin="0,10,0,0" TextWrapping="Wrap"
+                   Text="As questões que já estão no banco são atualizadas, sem duplicar. Escolha uma disciplina da lista ou escreva uma nova."/>
+        <TextBlock x:Name="TxtErro" Foreground="{DynamicResource CorErro}" Margin="0,8,0,0" Visibility="Collapsed"
+                   Text="Escreva ou escolha a disciplina."/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Adicionar ao banco" Style="{StaticResource BotaoPrimario}" IsDefault="True"
+                    Click="BtnOk_Click" MinWidth="150"/>
+            <Button Content="Cancelar" IsCancel="True" Margin="8,0,0,0" MinWidth="90"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

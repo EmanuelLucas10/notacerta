@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- Windows 10 2004+: dá acesso ao OCR e ao leitor de PDF embutidos no Windows. -->
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>NotaCerta</AssemblyName>
+    <RootNamespace>NotaCerta</RootNamespace>
+    <Product>NotaCerta - gerador de provas</Product>
+    <AssemblyTitle>NotaCerta - gerador de provas | por Emanuel Lucas</AssemblyTitle>
+    <Company>Emanuel Lucas</Company>
+    <Authors>Emanuel Lucas</Authors>
+    <Copyright>Emanuel Lucas</Copyright>
+    <Version>3.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NotaCerta.Core\NotaCerta.Core.csproj" />
+    <ProjectReference Include="..\NotaCerta.Celular\NotaCerta.Celular.csproj" />
+  </ItemGroup>
+
+</Project>

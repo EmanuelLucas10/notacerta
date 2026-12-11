@@ -1,0 +1,42 @@
+@* Nome do aluno de um resultado: recorte da linha do nome lida na folha e campo para digitar ou escolher da lista. *@
+
+<div class="cartao nome-aluno">
+    <label class="rotulo" for="nome-@Resultado.Id">Nome do aluno</label>
+    @if (Resultado.RecorteNome.Length > 0)
+    {
+        <img class="recorte-nome" src="@Resultado.RecorteNome" alt="Nome escrito na folha" />
+    }
+    <input id="nome-@Resultado.Id" type="text" list="turma-@Resultado.Id" autocomplete="off" enterkeyhint="done"
+           placeholder="@(Turma.Count > 0 ? "Digite ou escolha da lista" : "Digite o nome")" disabled="@Desabilitado"
+           value="@Resultado.Nome" @onchange="Mudou" />
+    @if (Turma.Count > 0)
+    {
+        <datalist id="turma-@Resultado.Id">
+            @foreach (var a in Turma)
+            {
+                <option value="@a.Nome">@a.Matricula</option>
+            }
+        </datalist>
+    }
+    @if (Resultado.OrigemNome == "matricula")
+    {
+        <div class="nota-rodape ok">✓ Pela matrícula @Resultado.Matricula na lista da turma.</div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ResultadoSalvo Resultado { get; set; } = default!;
+    [Parameter] public List<Aluno> Turma { get; set; } = [];
+    [Parameter] public bool Desabilitado { get; set; }
+    [Parameter] public EventCallback<ResultadoSalvo> AoMudar { get; set; }
+
+    async Task Mudou(ChangeEventArgs e)
+    {
+        var nome = NomesAlunos.Capitalizar((e.Value?.ToString() ?? "").Trim());
+        // Nome digitado que bate com a lista vira o nome exato da lista.
+        var daLista = Turma.FirstOrDefault(a => NomesAlunos.Chave(a.Nome) == NomesAlunos.Chave(nome));
+        Resultado.Nome = daLista?.Nome ?? nome;
+        Resultado.OrigemNome = Resultado.Nome.Length > 0 ? "digitado" : "";
+        await AoMudar.InvokeAsync(Resultado);
+    }
+}

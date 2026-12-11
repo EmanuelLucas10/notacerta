@@ -1,0 +1,82 @@
+<Window x:Class="NotaCerta.MontarProvaWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Montar prova com o banco — NotaCerta" Width="760" Height="720" MinWidth="620" MinHeight="480"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource CorFundo}" Foreground="{DynamicResource CorTexto}"
+        FontFamily="Segoe UI" FontSize="13.5">
+    <DockPanel Margin="18">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="Montar prova personalizada" FontSize="19" FontWeight="SemiBold"/>
+            <TextBlock Style="{StaticResource Dica}" Margin="0,4,0,10" TextWrapping="Wrap"
+                       Text="Diga quantas questões quer de cada disciplina e conteúdo. O NotaCerta sorteia do banco, sem repetir. Depois dá para trocar, editar ou reordenar na tela principal."/>
+            <DockPanel Margin="0,0,0,8">
+                <ComboBox x:Name="CmbTipo" DockPanel.Dock="Right" Width="170" SelectionChanged="CmbTipo_SelectionChanged">
+                    <ComboBoxItem Content="Objetivas e abertas" IsSelected="True"/>
+                    <ComboBoxItem Content="Só objetivas"/>
+                    <ComboBoxItem Content="Só abertas"/>
+                </ComboBox>
+                <Grid Margin="0,0,10,0">
+                    <TextBox x:Name="TxtFiltro" TextChanged="TxtFiltro_TextChanged" Padding="6,5"
+                             ToolTip="Mostra só as disciplinas/conteúdos com este texto"/>
+                    <TextBlock x:Name="TxtDicaFiltro" Text="Filtrar disciplina ou conteúdo…" IsHitTestVisible="False"
+                               VerticalAlignment="Center" Margin="9,0,0,0" Foreground="{DynamicResource CorTextoSuave}"/>
+                </Grid>
+            </DockPanel>
+        </StackPanel>
+
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+            <WrapPanel>
+                <RadioButton x:Name="RbSubstituir" Content="Substituir as questões da prova atual" IsChecked="True"
+                             Margin="0,0,18,4" Checked="Opcao_Changed"/>
+                <RadioButton x:Name="RbAcrescentar" Content="Acrescentar à prova atual" Margin="0,0,18,4" Checked="Opcao_Changed"/>
+            </WrapPanel>
+            <CheckBox x:Name="ChkEvitarDaProva" Content="Não sortear questões que já estão na prova atual" Margin="0,4,0,0"
+                      IsChecked="True" Checked="Opcao_Changed" Unchecked="Opcao_Changed"/>
+            <TextBlock x:Name="TxtAviso" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource CorErro}"/>
+            <DockPanel Margin="0,12,0,0">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="BtnMontar" Content="🎲 Sortear e montar" Style="{StaticResource BotaoPrimario}"
+                            Click="BtnMontar_Click" MinWidth="170" IsEnabled="False"/>
+                    <Button Content="Cancelar" IsCancel="True" Margin="8,0,0,0" MinWidth="90"/>
+                </StackPanel>
+                <TextBlock x:Name="TxtTotal" VerticalAlignment="Center" FontWeight="SemiBold"/>
+            </DockPanel>
+        </StackPanel>
+
+        <Border BorderBrush="{DynamicResource CorBorda}" BorderThickness="1" CornerRadius="6">
+            <Grid>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl x:Name="LstGrupos" Margin="6">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="4,3">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Disciplina}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Conteudo}" FontSize="12.5" Opacity="0.75" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" Text="{Binding Disponiveis}" VerticalAlignment="Center"
+                                               Margin="10,0" Opacity="0.75"/>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="−" Width="32" Click="BtnMenos_Click" Tag="{Binding}"/>
+                                        <TextBox Text="{Binding Quantidade, UpdateSourceTrigger=PropertyChanged}" Width="52"
+                                                 TextAlignment="Center" Margin="4,0" VerticalContentAlignment="Center"/>
+                                        <Button Content="+" Width="32" Click="BtnMais_Click" Tag="{Binding}"/>
+                                        <Button Content="Todas" Margin="6,0,0,0" Padding="8,2" Click="BtnTodas_Click" Tag="{Binding}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <TextBlock x:Name="TxtVazio" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           TextAlignment="Center" Margin="30" Foreground="{DynamicResource CorTextoSuave}"/>
+            </Grid>
+        </Border>
+    </DockPanel>
+</Window>

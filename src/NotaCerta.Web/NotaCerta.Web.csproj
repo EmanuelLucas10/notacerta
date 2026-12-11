@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+
+  <!--
+    Site de correção (só corrige; gerar provas continua no app de computador).
+    Roda inteiro no navegador: a leitura usa os mesmos arquivos do NotaCerta.Core (incluídos por link
+    abaixo), então uma folha é lida exatamente como no app de computador.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+    <ServiceWorkerAssetsManifest>service-worker-assets.js</ServiceWorkerAssetsManifest>
+    <RootNamespace>NotaCerta.Web</RootNamespace>
+    <!-- Os nomes com acento precisam das regras de cultura (normalização, maiúsculas). -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <BlazorWebAssemblyLoadAllGlobalizationData>false</BlazorWebAssemblyLoadAllGlobalizationData>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.16" PrivateAssets="all" />
+    <PackageReference Include="QRCoder" Version="1.9.0" />
+    <PackageReference Include="ZXing.Net" Version="0.16.11" />
+  </ItemGroup>
+
+  <!-- Código compartilhado com o app de computador. -->
+  <ItemGroup>
+    <Compile Include="..\NotaCerta.Core\CorrecaoAoVivo.cs" Link="Core\CorrecaoAoVivo.cs" />
+    <Compile Include="..\NotaCerta.Core\Corretor.cs" Link="Core\Corretor.cs" />
+    <Compile Include="..\NotaCerta.Core\DimensoesImagem.cs" Link="Core\DimensoesImagem.cs" />
+    <Compile Include="..\NotaCerta.Core\Formatacao.cs" Link="Core\Formatacao.cs" />
+    <Compile Include="..\NotaCerta.Core\GabaritoCrypto.cs" Link="Core\GabaritoCrypto.cs" />
+    <Compile Include="..\NotaCerta.Core\ImagemCinza.cs" Link="Core\ImagemCinza.cs" />
+    <Compile Include="..\NotaCerta.Core\LayoutGabarito.cs" Link="Core\LayoutGabarito.cs" />
+    <Compile Include="..\NotaCerta.Core\LeitorFolha.cs" Link="Core\LeitorFolha.cs" />
+    <Compile Include="..\NotaCerta.Core\LeitorQr.cs" Link="Core\LeitorQr.cs" />
+    <Compile Include="..\NotaCerta.Core\Modelos.cs" Link="Core\Modelos.cs" />
+    <Compile Include="..\NotaCerta.Core\NomesAlunos.cs" Link="Core\NomesAlunos.cs" />
+    <Compile Include="..\NotaCerta.Core\Importacao\LeituraOcrNome.cs" Link="Core\LeituraOcrNome.cs" />
+    <EmbeddedResource Include="..\NotaCerta.Core\Recursos\nomes_comuns.txt" LogicalName="NotaCerta.nomes_comuns.txt" Link="Core\nomes_comuns.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ServiceWorker Include="wwwroot\service-worker.js" PublishedContent="wwwroot\service-worker.published.js" />
+  </ItemGroup>
+
+</Project>

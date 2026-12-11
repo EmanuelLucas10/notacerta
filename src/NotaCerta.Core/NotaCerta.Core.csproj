@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>NotaCerta.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DocumentFormat.OpenXml" Version="3.5.1" />
+    <PackageReference Include="PdfPig" Version="0.1.16" />
+    <PackageReference Include="QuestPDF" Version="2025.12.4" />
+    <PackageReference Include="QRCoder" Version="1.9.0" />
+    <PackageReference Include="ZXing.Net" Version="0.16.11" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Recursos\indra_nomes.py" LogicalName="NotaCerta.indra_nomes.py" />
+    <EmbeddedResource Include="Recursos\nomes_comuns.txt" LogicalName="NotaCerta.nomes_comuns.txt" />
+  </ItemGroup>
+
+</Project>

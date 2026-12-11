@@ -1,0 +1,33 @@
+<Window x:Class="NotaCerta.ListaAlunosWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Lista da turma — NotaCerta" Width="560" Height="600" MinWidth="440" MinHeight="420"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource CorFundo}" Foreground="{DynamicResource CorTexto}"
+        FontFamily="Segoe UI" FontSize="13.5">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="Lista da turma (opcional)" FontSize="17" FontWeight="SemiBold"/>
+        <TextBlock Grid.Row="1" Style="{StaticResource Dica}" TextWrapping="Wrap" Margin="0,6,0,10"
+                   Text="Um aluno por linha. Com a lista, o nome lido na folha é trocado pelo nome certo da lista (com acentos e sobrenomes completos). Se a linha tiver a matrícula (“123456; Maria da Silva” ou “Maria da Silva; 123456”), a matrícula marcada nas bolinhas já identifica o aluno. Dá para colar direto de uma planilha."/>
+        <TextBox x:Name="TxtLista" Grid.Row="2" AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap"
+                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                 FontFamily="Consolas" FontSize="13" VerticalContentAlignment="Top" TextChanged="TxtLista_TextChanged"/>
+        <TextBlock x:Name="TxtResumo" Grid.Row="3" Margin="2,8,0,0" Style="{StaticResource Dica}"/>
+
+        <DockPanel Grid.Row="4" Margin="0,12,0,0" LastChildFill="False">
+            <Button Content="Importar arquivo…" Click="BtnImportar_Click" DockPanel.Dock="Left"/>
+            <Button Content="Limpar" Click="BtnLimpar_Click" DockPanel.Dock="Left" Margin="6,0,0,0"/>
+            <Button Content="Cancelar" IsCancel="True" DockPanel.Dock="Right" Margin="6,0,0,0" MinWidth="90"/>
+            <Button Content="Salvar lista" Click="BtnSalvar_Click" DockPanel.Dock="Right" MinWidth="110"
+                    Style="{StaticResource BotaoPrimario}"/>
+        </DockPanel>
+    </Grid>
+</Window>

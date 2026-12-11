@@ -1,0 +1,112 @@
+<Window x:Class="NotaCerta.ImportarQuestoesWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:NotaCerta"
+        Title="Importar questões — NotaCerta" Width="1240" Height="820" MinWidth="980" MinHeight="620"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource CorFundo}" Foreground="{DynamicResource CorTexto}"
+        FontFamily="Segoe UI" FontSize="13.5" Closing="Window_Closing">
+    <Grid Margin="16">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="300"/>
+            <ColumnDefinition Width="16"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="16"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Origem -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <Border Style="{StaticResource Painel}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="De um arquivo" FontWeight="SemiBold" FontSize="15"/>
+                        <TextBlock Style="{StaticResource Dica}" Margin="0,4,0,8"
+                                   Text="PDF, Word (.docx), LibreOffice (.odt), texto (.txt) ou imagens. PDF escaneado e imagens passam pelo OCR."/>
+                        <Button Content="Abrir arquivo(s)…" Style="{StaticResource BotaoPrimario}" Click="BtnArquivo_Click"/>
+                    </StackPanel>
+                </Border>
+
+                <local:PainelCelular x:Name="Celular"/>
+                <Button x:Name="BtnProcessarFotos" Content="Ler fotos recebidas (0)" Click="BtnProcessarFotos_Click"
+                        Margin="0,8,0,0" IsEnabled="False"/>
+
+                <Border x:Name="PainelCabecalho" Style="{StaticResource Painel}" Margin="0,12,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Cabeçalho da prova (opcional)" FontWeight="SemiBold"/>
+                        <CheckBox x:Name="ChkCabecalho" Margin="0,6,0,0" IsChecked="True">
+                            <TextBlock TextWrapping="Wrap" Text="Ao ler um arquivo ou foto, abrir a janela para recortar o cabeçalho"/>
+                        </CheckBox>
+                        <Button x:Name="BtnRecortar" Content="✂ Recortar cabeçalho…" Margin="0,8,0,0" IsEnabled="False"
+                                Click="BtnRecortar_Click"/>
+                        <Image x:Name="ImgCabecalho" MaxHeight="90" Margin="0,8,0,0" Stretch="Uniform" HorizontalAlignment="Left"
+                               Visibility="Collapsed"/>
+                        <TextBlock x:Name="TxtCabecalho" Style="{StaticResource Dica}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                   Text="O recorte substitui o cabeçalho padrão da prova quando você clicar em “Adicionar à prova”."/>
+                        <Button x:Name="BtnDescartarCabecalho" Content="Não usar o recorte" Margin="0,6,0,0"
+                                Visibility="Collapsed" Click="BtnDescartarCabecalho_Click"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Painel}" Margin="0,12,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Reconhecimento de texto (OCR)" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="TxtMotor" Style="{StaticResource Dica}" Margin="0,4,0,6"/>
+                        <Button x:Name="BtnInstalarIndra" Content="Instalar o Indra OCR…" Click="BtnInstalarIndra_Click"/>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock x:Name="TxtStatus" TextWrapping="Wrap" Margin="2,12,0,0"/>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Texto reconhecido (editável) -->
+        <Grid Grid.Column="2">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <TextBlock Text="Texto reconhecido" FontSize="18" FontWeight="SemiBold"/>
+            <TextBlock Grid.Row="1" Style="{StaticResource Dica}" Margin="0,2,0,8"
+                       Text="Corrija aqui o que o OCR leu errado e clique em “Analisar de novo”. Formato esperado: “1. enunciado”, “a) alternativa”; “Gabarito: 1-A 2-C” no final ou “(X)” na alternativa certa."/>
+            <TextBox x:Name="TxtTexto" Grid.Row="2" AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap"
+                     VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="12.5"/>
+            <Button Grid.Row="3" Content="Analisar de novo →" HorizontalAlignment="Right" Margin="0,8,0,0" Click="BtnAnalisar_Click"/>
+        </Grid>
+
+        <!-- Questões encontradas -->
+        <Grid Grid.Column="4">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <TextBlock x:Name="LblEncontradas" Text="Questões encontradas (0)" FontSize="18" FontWeight="SemiBold"/>
+            <TextBlock Grid.Row="1" Style="{StaticResource Dica}" Margin="0,2,0,8"
+                       Text="Desmarque o que não quiser importar. Avisos em laranja pedem revisão no editor depois."/>
+            <ListBox x:Name="LstEncontradas" Grid.Row="2" HorizontalContentAlignment="Stretch">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel Margin="0,2">
+                            <CheckBox DockPanel.Dock="Left" IsChecked="{Binding Incluir}" VerticalAlignment="Top" Margin="0,2,8,0"/>
+                            <StackPanel>
+                                <TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding Detalhe}" TextWrapping="Wrap" Opacity="0.8" FontSize="12.5"/>
+                                <TextBlock Text="{Binding Avisos}" TextWrapping="Wrap" Foreground="#D97706" FontSize="12.5"
+                                           Visibility="{Binding VisibilidadeAvisos}"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <DockPanel Grid.Row="3" Margin="0,8,0,0">
+                <Button x:Name="BtnAdicionar" DockPanel.Dock="Right" Content="Adicionar à prova" Style="{StaticResource BotaoPrimario}"
+                        Click="BtnAdicionar_Click" IsEnabled="False"/>
+                <TextBlock/>
+            </DockPanel>
+        </Grid>
+    </Grid>
+</Window>
