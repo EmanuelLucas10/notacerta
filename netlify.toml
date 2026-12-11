@@ -1,4 +1,4 @@
-# Publica o site de correção (src/NotaCerta.Web) no Netlify: https://notacerta.netlify.app/
+# Publica o site de correção (src/NotaCerta.Web) no Netlify: https://notacerta10.netlify.app/
 # O Netlify não traz o .NET, então a compilação instala o SDK 10 antes de publicar.
 [build]
   command = """
@@ -27,3 +27,9 @@
   for = "/service-worker.js"
   [headers.values]
     Cache-Control = "no-cache"
+
+# Sem o tipo certo, alguns navegadores não oferecem "instalar na tela inicial".
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json"
