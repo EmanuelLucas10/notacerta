@@ -3,6 +3,7 @@
 @inject IJSRuntime JS
 @inject Motor Motor
 @inject Dados Dados
+@inject LeitorNome LeitorNome
 
 @* ======================= Início ======================= *@
 <div class="tela @(_tela == Tela.Inicio ? "" : "oculto")">
@@ -61,6 +62,7 @@
         <div class="botoes">
             <button @onclick="() => IrPara(Tela.Resultados)">📋 Resultados (@Dados.Resultados.Count)</button>
             <button @onclick="AbrirTurma">👥 Lista da turma (@Dados.Turma.Count)</button>
+            <ConviteInstalacao ResultadosGuardados="@Dados.Resultados.Count" />
         </div>
         @if (Dados.ErroAoSalvar is not null)
         {
@@ -76,6 +78,15 @@
             </ol>
             <p>Com a <b>lista da turma</b> (com matrícula) e a matrícula marcada em bolinhas, o nome do aluno entra sozinho.
                Gerar provas continua sendo no app NotaCerta do computador.</p>
+            <p>O <b>nome escrito à mão</b> também pode ser lido: na primeira prova, toque em <b>Ler o nome escrito
+               automaticamente</b> (baixa o leitor uma vez, cerca de 20 MB). Com a lista da turma, o nome lido é
+               trocado pelo aluno mais parecido. Confira os nomes marcados com ⚠.</p>
+            <p class="creditos">A leitura do nome usa o modelo de letra à mão do
+               <a href="https://huggingface.co/datalab-to/indra-ocr" target="_blank" rel="noopener">Indra OCR</a>
+               (Datalab), sem alterações, sob a
+               <a href="https://huggingface.co/datalab-to/indra-ocr/blob/main/LICENSE" target="_blank" rel="noopener">licença datalab-openrail-m</a>;
+               o uso do modelo está sujeito às restrições de uso do parágrafo 5 dessa licença. Ele roda com o
+               <a href="https://onnxruntime.ai" target="_blank" rel="noopener">ONNX Runtime</a> (MIT).</p>
         </details>
     </main>
 </div>
@@ -135,7 +146,8 @@
             </div>
         }
 
-        <NomeAluno Resultado="at.Salvo" Turma="Dados.Turma" Desabilitado="at.RepetidoDe is not null" AoMudar="NomeMudou" />
+        <NomeAluno Resultado="at.Salvo" Turma="Dados.Turma" Desabilitado="at.RepetidoDe is not null" AoMudar="NomeMudou"
+                   PodeLer="PodeLerNome(at.Salvo)" AoLer="AtivarLeitorNome" />
 
         <div class="chips">
             @for (int i = 0; i < at.Salvo.Total; i++)
@@ -230,7 +242,7 @@
             <div class="meio">@d.Acertos de @d.Total acertos</div>
             <div class="det">Prova @d.IdProva@(d.Matricula.Length > 0 ? $" · matrícula {d.Matricula}" : "") · @d.EmBranco em branco</div>
         </div>
-        <NomeAluno Resultado="d" Turma="Dados.Turma" AoMudar="NomeMudou" />
+        <NomeAluno Resultado="d" Turma="Dados.Turma" AoMudar="NomeMudou" PodeLer="PodeLerNome(d)" AoLer="AtivarLeitorNome" />
         <div class="chips">
             @for (int i = 0; i < d.Total; i++)
             {
@@ -315,6 +327,7 @@
     {
         _ref = DotNetObjectReference.Create(this);
         await Dados.CarregarAsync();
+        await LeitorNome.VerificarAsync();
     }
 
     void IrPara(Tela t)
@@ -480,6 +493,7 @@
         var leitura = a.Leitura!;
         var nome = LeitorFolha.Retificar(imagem, leitura.LayoutParaImagem, leitura.Layout.AreaNome, 3);
         var recorte = await JS.InvokeAsync<string>("nc.jpeg", nome.Pixels, nome.Largura, nome.Altura, 0.75);
+        var escrita = RecorteEscrita(imagem, a);
         var quadro = await QuadroAnotado(a, imagem);
 
         var repetido = Dados.Repetido(CorrecaoAoVivo.Assinatura(leitura));
@@ -487,6 +501,8 @@
         {
             var salvo = await Dados.AdicionarAsync(a, recorte);
             _atual = new Atual(salvo, null, quadro);
+            GuardarEscrita(salvo, escrita);
+            _ = LerNomeAsync(salvo);      // em segundo plano: a nota aparece já, o nome entra quando for lido
         }
         else
         {
@@ -557,6 +573,58 @@
         {
             return null;
         }
+    }
+
+    // ---------------- leitura do nome escrito ----------------
+
+    /// <summary>Recortes da escrita do nome das últimas provas (por Id), para ler agora ou ao ativar o leitor.</summary>
+    readonly Dictionary<string, ImagemCinza> _escritas = [];
+    readonly Queue<string> _ordemEscritas = new();
+
+    /// <summary>A área onde o aluno escreve (sem o "Nome:" impresso), como o app do PC recorta para o OCR.</summary>
+    static ImagemCinza? RecorteEscrita(ImagemCinza imagem, Analise a)
+    {
+        var r = LeitorFolha.Retificar(imagem, a.Leitura!.LayoutParaImagem, a.Leitura.Layout.AreaEscritaNome, 5);
+        return NomesAlunos.TemEscrita(r) ? r : null;
+    }
+
+    void GuardarEscrita(ResultadoSalvo r, ImagemCinza? escrita)
+    {
+        if (escrita is null || r.Nome.Length > 0) return;
+        _escritas[r.Id] = escrita;
+        _ordemEscritas.Enqueue(r.Id);
+        while (_ordemEscritas.Count > 30) _escritas.Remove(_ordemEscritas.Dequeue());
+    }
+
+    bool PodeLerNome(ResultadoSalvo r) => _escritas.ContainsKey(r.Id) && r.Nome.Length == 0;
+
+    /// <summary>Lê o nome escrito (se o leitor estiver ativo) e o põe no resultado, sem passar por cima do que foi digitado.</summary>
+    async Task LerNomeAsync(ResultadoSalvo r)
+    {
+        if (!LeitorNome.Ativo || r.Nome.Length > 0 || !_escritas.TryGetValue(r.Id, out var escrita)) return;
+        LeitorNome.Lendo.Add(r.Id);
+        StateHasChanged();
+        IReadOnlyList<NotaCerta.Core.Importacao.LeituraOcrNome>? lidas = null;
+        try { lidas = await LeitorNome.LerAsync(escrita); }
+        catch (JSException) { }
+        finally { LeitorNome.Lendo.Remove(r.Id); LeitorNome.Tentados.Add(r.Id); }
+        if (r.Nome.Length == 0 && NomesAlunos.Escolher(lidas, r.Matricula, Dados.Turma) is { } e)
+        {
+            r.Nome = e.Nome;
+            r.OrigemNome = e.Origem == OrigemNome.Lista ? "lista" : "ocr";
+            r.NomeConfirmar = !e.Seguro;
+            r.NomeLido = e.TextoLido;
+            _escritas.Remove(r.Id);
+            if (_atual?.RepetidoDe is null || !ReferenceEquals(_atual.Salvo, r)) await Dados.SalvarResultadosAsync();
+        }
+        StateHasChanged();
+    }
+
+    /// <summary>Botão "Ler o nome escrito": baixa o leitor na primeira vez e lê esta prova.</summary>
+    async Task AtivarLeitorNome(ResultadoSalvo r)
+    {
+        if (!LeitorNome.Ativo && !await LeitorNome.AtivarAsync()) { StateHasChanged(); return; }
+        await LerNomeAsync(r);
     }
 
     async Task NomeMudou(ResultadoSalvo r)
@@ -633,6 +701,8 @@
                     var nome = LeitorFolha.Retificar(imagem, a.Leitura!.LayoutParaImagem, a.Leitura.Layout.AreaNome, 3);
                     var recorte = await JS.InvokeAsync<string>("nc.jpeg", nome.Pixels, nome.Largura, nome.Altura, 0.75);
                     var salvo = await Dados.AdicionarAsync(a, recorte);
+                    GuardarEscrita(salvo, RecorteEscrita(imagem, a));
+                    await LerNomeAsync(salvo);
                     f.Situacao = $"nota {salvo.Nota:0.0} ({salvo.Acertos}/{salvo.Total})" + (salvo.Nome.Length > 0 ? $" · {salvo.Nome}" : "");
                     f.Classe = "ok";
                     f.Resultado = salvo;

@@ -12,5 +12,6 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 
 builder.Services.AddSingleton<Motor>();
 builder.Services.AddSingleton<Dados>();
+builder.Services.AddSingleton<LeitorNome>();
 
 await builder.Build().RunAsync();

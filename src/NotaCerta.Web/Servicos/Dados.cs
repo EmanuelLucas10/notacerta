@@ -15,8 +15,13 @@ public sealed class ResultadoSalvo
     public string IdProva { get; set; } = "";
     public string Matricula { get; set; } = "";
     public string Nome { get; set; } = "";
-    /// <summary>"matricula" (achado pela matrícula na lista), "digitado" ou "".</summary>
+    /// <summary>"matricula" (achado pela matrícula na lista), "lista" (lido na folha e achado na lista),
+    /// "ocr" (lido na folha), "digitado" ou "".</summary>
     public string OrigemNome { get; set; } = "";
+    /// <summary>O nome foi lido na folha sem segurança: pedir para conferir.</summary>
+    public bool NomeConfirmar { get; set; }
+    /// <summary>O texto como o leitor viu na folha (antes de corrigir ou casar com a lista).</summary>
+    public string NomeLido { get; set; } = "";
     public int Acertos { get; set; }
     public int Total { get; set; }
     public int EmBranco { get; set; }

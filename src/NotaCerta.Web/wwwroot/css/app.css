@@ -106,6 +106,37 @@ img.quadro { width:100%; border-radius:12px; background:#fff; display:block; }
   border-top:1px solid var(--bd); display:grid; gap:8px; z-index:5; }
 .acoes button { width:100%; max-width:608px; margin:0 auto; }
 
+/* ---------- leitor do nome escrito ---------- */
+button.ler-nome { width:100%; margin-top:10px; }
+.baixando-leitor progress { width:100%; height:8px; margin-top:6px; accent-color:var(--ac); }
+details.ajuda .creditos { font-size:12px; }
+details.ajuda a { color:var(--ac); }
+
+/* ---------- convite para instalar como app ---------- */
+button.instalar-app { min-height:44px; font-size:15px; color:var(--ac); border-style:dashed; }
+.convite-fundo { position:fixed; inset:0; z-index:50; background:#0009; display:flex; align-items:flex-end; justify-content:center;
+  animation:convite-fundo .2s ease-out; }
+.convite { width:100%; max-width:520px; max-height:92dvh; overflow:auto; background:var(--card); color:var(--tx); border-radius:20px 20px 0 0;
+  padding:20px 18px calc(16px + var(--selo) + env(safe-area-inset-bottom)); display:grid; gap:12px; box-shadow:0 -8px 30px #0005;
+  animation:convite-sobe .25s ease-out; }
+.convite-topo { display:flex; align-items:center; gap:14px; }
+.convite-topo img { border-radius:14px; flex:none; }
+.convite-titulo { font-size:20px; font-weight:800; }
+.convite-topo .sub { color:var(--sub); font-size:14px; }
+.convite-texto { margin:0; }
+.vantagens { margin:0; padding:0; list-style:none; display:grid; gap:6px; font-size:14px; color:var(--sub); }
+.vantagens li::before { content:"✓"; color:var(--ok); font-weight:800; margin-right:8px; }
+.passos { margin:0; padding:0; list-style:none; display:grid; gap:8px; counter-reset:passo; }
+.passos li { display:flex; align-items:center; gap:12px; background:var(--bg); border:1px solid var(--bd); border-radius:12px; padding:10px 12px; font-size:15px; }
+.passos li small { display:block; color:var(--sub); font-size:13px; margin-top:2px; }
+.icone-passo { flex:none; width:40px; height:40px; border-radius:10px; display:flex; align-items:center; justify-content:center;
+  background:var(--card); border:1px solid var(--bd); color:var(--ac); }
+.icone-passo.texto { font-size:20px; font-weight:800; }
+.aviso-convite { background:color-mix(in srgb, var(--wa) 14%, transparent); border:1px solid color-mix(in srgb, var(--wa) 45%, transparent);
+  border-radius:12px; padding:10px 12px; font-size:14px; }
+@keyframes convite-fundo { from { opacity:0; } }
+@keyframes convite-sobe { from { transform:translateY(40px); opacity:0; } }
+
 /* ---------- carregamento e erro ---------- */
 .carregando { text-align:center; padding:12vh 24px 0; color:var(--sub); }
 .carregando .logo { display:block; width:96px; height:96px; margin:0 auto 14px; border-radius:22px; }

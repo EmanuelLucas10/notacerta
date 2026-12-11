@@ -1,0 +1,191 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@*
+    Convite para instalar o site como app. Abre sozinho na primeira visita pelo celular (Android ou iPhone)
+    e depois fica no botão "Instalar como app" da tela inicial, até o site ser instalado.
+    Android: o Chrome deixa instalar com um toque ("Instalar agora"); nos outros navegadores, mostra o menu.
+    iPhone/iPad: não existe botão de instalar; mostra o caminho Compartilhar → Adicionar à Tela de Início.
+*@
+
+@if (_s is { Instalado: false } s && (s.Movel || s.PodePedir))
+{
+    <button class="instalar-app" @onclick="Abrir">📲 Instalar como app</button>
+}
+
+@if (_aberto && _s is { } c)
+{
+    <div class="convite-fundo" @onclick="Fechar">
+        <div class="convite" role="dialog" aria-modal="true" aria-labelledby="convite-titulo" @onclick:stopPropagation>
+            <div class="convite-topo">
+                <img src="icon-192.png" alt="" width="56" height="56" />
+                <div>
+                    <div class="convite-titulo" id="convite-titulo">@(_resultado == "accepted" ? "NotaCerta instalado" : "Instale o NotaCerta")</div>
+                    <div class="sub">@(c.Plataforma == "ios" ? (c.Ipad ? "Na Tela de Início do iPad" : "Na Tela de Início do iPhone") : "Na tela inicial do celular, como um app")</div>
+                </div>
+            </div>
+
+            @if (_resultado == "accepted")
+            {
+                <p class="convite-texto">Pronto! Abra o NotaCerta pelo ícone na tela inicial: ele abre em tela cheia e funciona sem internet.</p>
+                <button class="principal" @onclick="Fechar">Entendi</button>
+            }
+            else
+            {
+                <ul class="vantagens">
+                    <li>Abre direto pelo ícone, em tela cheia, sem a barra do navegador</li>
+                    <li>Funciona sem internet depois da primeira vez</li>
+                    <li>As notas continuam só neste aparelho</li>
+                </ul>
+
+                @if (c.Interno)
+                {
+                    <div class="aviso-convite">
+                        Este navegador fica dentro de outro app e não instala sites. Abra
+                        <b>@c.Endereco</b> no @(c.Plataforma == "ios" ? "Safari" : "Chrome") e instale por lá.
+                    </div>
+                }
+                else if (c.PodePedir)
+                {
+                    <button class="principal" @onclick="Instalar">📲 Instalar agora</button>
+                }
+                else if (c.Plataforma == "ios")
+                {
+                    <ol class="passos">
+                        <li>
+                            <span class="icone-passo">@IconeCompartilhar</span>
+                            <span>
+                                Toque em <b>Compartilhar</b>
+                                @if (c.Navegador == "safari")
+                                {
+                                    @(c.Ipad ? " no alto, ao lado do endereço." : " na barra de baixo.")
+                                    <small>Não aparece? Toque antes em <b>•••</b>.</small>
+                                }
+                                else
+                                {
+                                    <text> ao lado do endereço, no alto.</text>
+                                }
+                            </span>
+                        </li>
+                        <li>
+                            <span class="icone-passo">@IconeAdicionar</span>
+                            <span>Role a lista e toque em <b>Adicionar à Tela de Início</b>.</span>
+                        </li>
+                        <li>
+                            <span class="icone-passo texto">OK</span>
+                            <span>Toque em <b>Adicionar</b>, no canto de cima.</span>
+                        </li>
+                    </ol>
+                    @if (c.Navegador != "safari")
+                    {
+                        <div class="nota-rodape">Se a opção não aparecer, abra este endereço no Safari.</div>
+                    }
+                    @if (ResultadosGuardados > 0)
+                    {
+                        <div class="aviso-convite">
+                            No iPhone, o app instalado guarda os resultados separados deste navegador. Antes de passar
+                            para ele, exporte o CSV @(ResultadosGuardados == 1 ? "da prova corrigida" : $"das {ResultadosGuardados} provas corrigidas") aqui.
+                        </div>
+                    }
+                }
+                else
+                {
+                    <ol class="passos">
+                        @if (c.Navegador == "samsung")
+                        {
+                            <li><span class="icone-passo texto">≡</span><span>Toque em <b>≡</b>, na barra de baixo.</span></li>
+                            <li><span class="icone-passo">@IconeAdicionar</span><span>Toque em <b>Adicionar página a</b> e depois em <b>Tela inicial</b>.</span></li>
+                            <li><span class="icone-passo texto">OK</span><span>Confirme em <b>Adicionar</b>.</span></li>
+                        }
+                        else
+                        {
+                            <li><span class="icone-passo texto">⋮</span><span>Toque em <b>⋮</b>, no canto de cima, à direita.</span></li>
+                            <li><span class="icone-passo">@IconeAdicionar</span><span>Toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</span></li>
+                            <li><span class="icone-passo texto">OK</span><span>Confirme em <b>Instalar</b>.</span></li>
+                        }
+                    </ol>
+                }
+
+                <button class="secundario" @onclick="Fechar">Agora não</button>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>Quantas provas já estão guardadas neste navegador (no iPhone, o app instalado não as vê).</summary>
+    [Parameter] public int ResultadosGuardados { get; set; }
+
+    const string ChaveVisto = "notacerta.convite-instalar.v1";
+
+    sealed class Situacao
+    {
+        public string Plataforma { get; set; } = "outro";
+        public string Navegador { get; set; } = "";
+        public bool Instalado { get; set; }
+        public bool Interno { get; set; }
+        public bool Ipad { get; set; }
+        public bool PodePedir { get; set; }
+        public string Endereco { get; set; } = "";
+        public bool Movel => Plataforma is "ios" or "android";
+    }
+
+    Situacao? _s;
+    bool _aberto;
+    string? _resultado;
+    DotNetObjectReference<ConviteInstalacao>? _ref;
+
+    static readonly RenderFragment IconeCompartilhar = @<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12" /><path d="M8 7l4-4 4 4" /><path d="M7 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1" /></svg>;
+    static readonly RenderFragment IconeAdicionar = @<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M12 8v8" /><path d="M8 12h8" /></svg>;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            _ref = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("ncInstalar.ouvir", _ref);
+            _s = await JS.InvokeAsync<Situacao>("ncInstalar.situacao");
+            var visto = await JS.InvokeAsync<string?>("localStorage.getItem", ChaveVisto);
+            _aberto = _s.Movel && !_s.Instalado && visto is null;
+        }
+        catch (JSException)
+        {
+            _s = null;   // sem o script ou sem armazenamento: só não convida
+        }
+        StateHasChanged();
+    }
+
+    /// <summary>O navegador liberou ou usou o pedido de instalação.</summary>
+    [JSInvokable]
+    public async Task MudouInstalacao()
+    {
+        _s = await JS.InvokeAsync<Situacao>("ncInstalar.situacao");
+        StateHasChanged();
+    }
+
+    void Abrir()
+    {
+        _resultado = null;
+        _aberto = true;
+    }
+
+    async Task Instalar()
+    {
+        _resultado = await JS.InvokeAsync<string>("ncInstalar.pedir");
+        _s = await JS.InvokeAsync<Situacao>("ncInstalar.situacao");
+        if (_resultado == "dismissed") await Fechar();
+    }
+
+    async Task Fechar()
+    {
+        _aberto = false;
+        try { await JS.InvokeVoidAsync("localStorage.setItem", ChaveVisto, "1"); } catch (JSException) { }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { await JS.InvokeVoidAsync("ncInstalar.esquecer"); } catch (JSDisconnectedException) { }
+        _ref?.Dispose();
+    }
+}

@@ -1,4 +1,7 @@
-@* Nome do aluno de um resultado: recorte da linha do nome lida na folha e campo para digitar ou escolher da lista. *@
+@* Nome do aluno de um resultado: recorte da linha do nome lida na folha e campo para digitar ou escolher da lista.
+   Com o leitor de nomes ativo, o nome escrito à mão é lido sozinho; senão, um botão oferece ativá-lo. *@
+@implements IDisposable
+@inject LeitorNome Leitor
 
 <div class="cartao nome-aluno">
     <label class="rotulo" for="nome-@Resultado.Id">Nome do aluno</label>
@@ -22,6 +25,45 @@
     {
         <div class="nota-rodape ok">✓ Pela matrícula @Resultado.Matricula na lista da turma.</div>
     }
+    else if (Resultado.OrigemNome is "lista" or "ocr")
+    {
+        var daLista = Resultado.OrigemNome == "lista";
+        @if (Resultado.NomeConfirmar)
+        {
+            <div class="nota-rodape wa">⚠ Lido na folha@(daLista ? " e achado na lista" : "")@(Resultado.NomeLido.Length > 0 ? $" (escrito: “{Resultado.NomeLido}”)" : ""). Confira.</div>
+        }
+        else
+        {
+            <div class="nota-rodape ok">✓ Lido na folha@(daLista ? " e achado na lista da turma" : "").</div>
+        }
+    }
+    else if (Leitor.Lendo.Contains(Resultado.Id))
+    {
+        <div class="nota-rodape">✍️ Lendo o nome escrito…</div>
+    }
+    else if (PodeLer && !Desabilitado)
+    {
+        @if (Leitor.Preparando)
+        {
+            <div class="baixando-leitor">
+                <div class="nota-rodape">Baixando o leitor de nomes… @((Leitor.Progresso * 100).ToString("0"))%</div>
+                <progress max="1" value="@Leitor.Progresso.ToString(System.Globalization.CultureInfo.InvariantCulture)"></progress>
+            </div>
+        }
+        else if (!Leitor.Ativo)
+        {
+            <button class="secundario ler-nome" @onclick="() => AoLer.InvokeAsync(Resultado)">✍️ Ler o nome escrito automaticamente</button>
+            <div class="nota-rodape">Baixa o leitor uma vez (cerca de 20 MB). Depois ele funciona sem internet e lê os nomes sozinho; a foto não sai do aparelho.</div>
+        }
+        else if (Leitor.Tentados.Contains(Resultado.Id))
+        {
+            <div class="nota-rodape">Não consegui ler o nome escrito. Digite-o.</div>
+        }
+        @if (Leitor.Erro is { } erro)
+        {
+            <div class="msg-erro">@erro</div>
+        }
+    }
 </div>
 
 @code {
@@ -29,6 +71,14 @@
     [Parameter] public List<Aluno> Turma { get; set; } = [];
     [Parameter] public bool Desabilitado { get; set; }
     [Parameter] public EventCallback<ResultadoSalvo> AoMudar { get; set; }
+    /// <summary>Há nome escrito na folha que ainda pode ser lido.</summary>
+    [Parameter] public bool PodeLer { get; set; }
+    /// <summary>Pedido para ativar o leitor (baixar na primeira vez) e ler este nome.</summary>
+    [Parameter] public EventCallback<ResultadoSalvo> AoLer { get; set; }
+
+    protected override void OnInitialized() => Leitor.Mudou += Atualizar;
+    void Atualizar() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Leitor.Mudou -= Atualizar;
 
     async Task Mudou(ChangeEventArgs e)
     {
@@ -37,6 +87,7 @@
         var daLista = Turma.FirstOrDefault(a => NomesAlunos.Chave(a.Nome) == NomesAlunos.Chave(nome));
         Resultado.Nome = daLista?.Nome ?? nome;
         Resultado.OrigemNome = Resultado.Nome.Length > 0 ? "digitado" : "";
+        Resultado.NomeConfirmar = false;
         await AoMudar.InvokeAsync(Resultado);
     }
 }

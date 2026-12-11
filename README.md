@@ -113,11 +113,18 @@ mesmo Wi-Fi, e a senha, as fotos e as notas não saem do aparelho.
 - **Câmera:** digite a senha, aponte para o gabarito e a folha é lida sozinha (duas leituras iguais
   seguidas); "Próxima prova" volta para a câmera. Sem câmera ou sem permissão, use "Corrigir por fotos".
 - **Aluno:** com a lista da turma (matrícula; nome) e a matrícula marcada em bolinhas, o nome entra
-  sozinho; senão aparece o recorte do nome escrito para digitar. Não há leitura do nome à mão: o Indra OCR
-  roda em Python e não funciona no navegador.
+  sozinho. O nome escrito à mão também é lido no aparelho: o botão "Ler o nome escrito automaticamente"
+  baixa uma vez (~20 MB, guardado no navegador) o reconhecedor de letra à mão do Indra OCR (`rec_hw.onnx`, do
+  Hugging Face, versão fixa) e o ONNX Runtime Web (jsDelivr); depois ele lê sozinho, sem internet. O C#
+  (`Servicos/LeitorNome.cs`) prepara a linha como o Indra (`crop_line`, janela 3) e `NomesAlunos.Escolher`
+  decide o nome, como no PC; o `js/nome.js` roda o modelo. Nos 14 nomes do teste do PC acertou todos, com e
+  sem lista. O modelo tem a licença datalab-openrail-m (créditos e restrições em "Como usar" no site).
 - **Resultados** ficam guardados no navegador do aparelho e saem em CSV (Excel/Planilhas). Cada celular tem
   os seus; para juntar, exporte o CSV de cada um.
 - Lê as provas do formato atual e as do formato antigo.
+- **Instalar como app:** na primeira visita pelo celular, o site convida a instalá-lo. No Android (Chrome) é um
+  toque em "Instalar agora"; no iPhone/iPad mostra o caminho Compartilhar → Adicionar à Tela de Início. Depois
+  fica no botão "Instalar como app" da tela inicial. No iPhone, o app instalado tem resultados separados do Safari.
 
 **Publicado no Netlify (grátis):** https://notacerta10.netlify.app/
 1. No Netlify: Add new project → Import an existing project → GitHub → este repositório. Tudo vem do
