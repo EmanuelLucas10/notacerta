@@ -1,5 +1,5 @@
 @* Nome do aluno de um resultado: recorte da linha do nome lida na folha e campo para digitar ou escolher da lista.
-   Com o leitor de nomes ativo, o nome escrito à mão é lido sozinho; senão, um botão oferece ativá-lo. *@
+   O nome escrito à mão só é lido quando o professor toca em "Ler o nome escrito" (a correção fica mais rápida). *@
 @implements IDisposable
 @inject LeitorNome Leitor
 
@@ -43,23 +43,22 @@
     }
     else if (PodeLer && !Desabilitado)
     {
-        @if (Leitor.Preparando)
+        @if (Pedido && Leitor.Preparando)
         {
             <div class="baixando-leitor">
-                <div class="nota-rodape">Baixando o leitor de nomes… @((Leitor.Progresso * 100).ToString("0"))%</div>
+                <div class="nota-rodape">Preparando o leitor de nomes… @((Leitor.Progresso * 100).ToString("0"))%</div>
                 <progress max="1" value="@Leitor.Progresso.ToString(System.Globalization.CultureInfo.InvariantCulture)"></progress>
             </div>
-        }
-        else if (!Leitor.Ativo)
-        {
-            <button class="secundario ler-nome" @onclick="() => AoLer.InvokeAsync(Resultado)">✍️ Ler o nome escrito automaticamente</button>
-            <div class="nota-rodape">Baixa o leitor uma vez (cerca de 20 MB). Depois ele funciona sem internet e lê os nomes sozinho; a foto não sai do aparelho.</div>
         }
         else if (Leitor.Tentados.Contains(Resultado.Id))
         {
             <div class="nota-rodape">Não consegui ler o nome escrito. Digite-o.</div>
         }
-        @if (Leitor.Erro is { } erro)
+        else
+        {
+            <button class="secundario ler-nome" disabled="@Pedido" @onclick="() => AoLer.InvokeAsync(Resultado)">✍️ Ler o nome escrito</button>
+        }
+        @if (Leitor.Erro is { } erro && !Leitor.Preparando)
         {
             <div class="msg-erro">@erro</div>
         }
@@ -73,8 +72,10 @@
     [Parameter] public EventCallback<ResultadoSalvo> AoMudar { get; set; }
     /// <summary>Há nome escrito na folha que ainda pode ser lido.</summary>
     [Parameter] public bool PodeLer { get; set; }
-    /// <summary>Pedido para ativar o leitor (baixar na primeira vez) e ler este nome.</summary>
+    /// <summary>Pedido para ler este nome (espera o leitor ficar pronto, se ainda estiver baixando).</summary>
     [Parameter] public EventCallback<ResultadoSalvo> AoLer { get; set; }
+    /// <summary>O professor já pediu a leitura deste nome e o leitor ainda está ficando pronto.</summary>
+    [Parameter] public bool Pedido { get; set; }
 
     protected override void OnInitialized() => Leitor.Mudou += Atualizar;
     void Atualizar() => InvokeAsync(StateHasChanged);

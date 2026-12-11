@@ -78,9 +78,10 @@
             </ol>
             <p>Com a <b>lista da turma</b> (com matrícula) e a matrícula marcada em bolinhas, o nome do aluno entra sozinho.
                Gerar provas continua sendo no app NotaCerta do computador.</p>
-            <p>O <b>nome escrito à mão</b> também pode ser lido: na primeira prova, toque em <b>Ler o nome escrito
-               automaticamente</b> (baixa o leitor uma vez, cerca de 20 MB). Com a lista da turma, o nome lido é
-               trocado pelo aluno mais parecido. Confira os nomes marcados com ⚠.</p>
+            <p>O <b>nome escrito à mão</b> também pode ser lido: na tela da nota, toque em <b>Ler o nome escrito</b>.
+               O leitor é baixado sozinho ao abrir o site (cerca de 20 MB, só na primeira vez) e depois funciona sem
+               internet. Com a lista da turma, o nome lido é trocado pelo aluno mais parecido. Confira os nomes
+               marcados com ⚠.</p>
             <p class="creditos">A leitura do nome usa o modelo de letra à mão do
                <a href="https://huggingface.co/datalab-to/indra-ocr" target="_blank" rel="noopener">Indra OCR</a>
                (Datalab), sem alterações, sob a
@@ -147,7 +148,7 @@
         }
 
         <NomeAluno Resultado="at.Salvo" Turma="Dados.Turma" Desabilitado="at.RepetidoDe is not null" AoMudar="NomeMudou"
-                   PodeLer="PodeLerNome(at.Salvo)" AoLer="AtivarLeitorNome" />
+                   PodeLer="PodeLerNome(at.Salvo)" AoLer="LerNomeDaProva" Pedido="_pedidosNome.Contains(at.Salvo.Id)" />
 
         <div class="chips">
             @for (int i = 0; i < at.Salvo.Total; i++)
@@ -242,7 +243,7 @@
             <div class="meio">@d.Acertos de @d.Total acertos</div>
             <div class="det">Prova @d.IdProva@(d.Matricula.Length > 0 ? $" · matrícula {d.Matricula}" : "") · @d.EmBranco em branco</div>
         </div>
-        <NomeAluno Resultado="d" Turma="Dados.Turma" AoMudar="NomeMudou" PodeLer="PodeLerNome(d)" AoLer="AtivarLeitorNome" />
+        <NomeAluno Resultado="d" Turma="Dados.Turma" AoMudar="NomeMudou" PodeLer="PodeLerNome(d)" AoLer="LerNomeDaProva" Pedido="_pedidosNome.Contains(d.Id)" />
         <div class="chips">
             @for (int i = 0; i < d.Total; i++)
             {
@@ -327,7 +328,7 @@
     {
         _ref = DotNetObjectReference.Create(this);
         await Dados.CarregarAsync();
-        await LeitorNome.VerificarAsync();
+        _ = PrepararLeitorNomeAsync();
     }
 
     void IrPara(Tela t)
@@ -502,7 +503,6 @@
             var salvo = await Dados.AdicionarAsync(a, recorte);
             _atual = new Atual(salvo, null, quadro);
             GuardarEscrita(salvo, escrita);
-            _ = LerNomeAsync(salvo);      // em segundo plano: a nota aparece já, o nome entra quando for lido
         }
         else
         {
@@ -598,7 +598,17 @@
 
     bool PodeLerNome(ResultadoSalvo r) => _escritas.ContainsKey(r.Id) && r.Nome.Length == 0;
 
-    /// <summary>Lê o nome escrito (se o leitor estiver ativo) e o põe no resultado, sem passar por cima do que foi digitado.</summary>
+    /// <summary>
+    /// Ao abrir o site, deixa o leitor de nomes pronto (baixa na primeira vez, depois só carrega), para o
+    /// botão "Ler o nome escrito" responder na hora. Espera um pouco para não disputar a abertura.
+    /// </summary>
+    async Task PrepararLeitorNomeAsync()
+    {
+        await Task.Delay(1500);
+        await LeitorNome.AtivarAsync();
+    }
+
+    /// <summary>Lê o nome escrito e o põe no resultado, sem passar por cima do que foi digitado.</summary>
     async Task LerNomeAsync(ResultadoSalvo r)
     {
         if (!LeitorNome.Ativo || r.Nome.Length > 0 || !_escritas.TryGetValue(r.Id, out var escrita)) return;
@@ -620,12 +630,24 @@
         StateHasChanged();
     }
 
-    /// <summary>Botão "Ler o nome escrito": baixa o leitor na primeira vez e lê esta prova.</summary>
-    async Task AtivarLeitorNome(ResultadoSalvo r)
+    /// <summary>
+    /// Botão "Ler o nome escrito": o nome só é lido quando o professor pede (a correção fica mais rápida).
+    /// Se o leitor ainda está baixando, espera terminar.
+    /// </summary>
+    async Task LerNomeDaProva(ResultadoSalvo r)
     {
-        if (!LeitorNome.Ativo && !await LeitorNome.AtivarAsync()) { StateHasChanged(); return; }
-        await LerNomeAsync(r);
+        _pedidosNome.Add(r.Id);
+        StateHasChanged();
+        try
+        {
+            if (!await LeitorNome.AtivarAsync()) return;
+            await LerNomeAsync(r);
+        }
+        finally { _pedidosNome.Remove(r.Id); StateHasChanged(); }
     }
+
+    /// <summary>Provas (Id) em que o professor tocou em "Ler o nome escrito" e o leitor ainda está baixando.</summary>
+    readonly HashSet<string> _pedidosNome = [];
 
     async Task NomeMudou(ResultadoSalvo r)
     {
@@ -702,7 +724,6 @@
                     var recorte = await JS.InvokeAsync<string>("nc.jpeg", nome.Pixels, nome.Largura, nome.Altura, 0.75);
                     var salvo = await Dados.AdicionarAsync(a, recorte);
                     GuardarEscrita(salvo, RecorteEscrita(imagem, a));
-                    await LerNomeAsync(salvo);
                     f.Situacao = $"nota {salvo.Nota:0.0} ({salvo.Acertos}/{salvo.Total})" + (salvo.Nome.Length > 0 ? $" · {salvo.Nome}" : "");
                     f.Classe = "ok";
                     f.Resultado = salvo;

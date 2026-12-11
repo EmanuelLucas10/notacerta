@@ -113,9 +113,10 @@ mesmo Wi-Fi, e a senha, as fotos e as notas não saem do aparelho.
 - **Câmera:** digite a senha, aponte para o gabarito e a folha é lida sozinha (duas leituras iguais
   seguidas); "Próxima prova" volta para a câmera. Sem câmera ou sem permissão, use "Corrigir por fotos".
 - **Aluno:** com a lista da turma (matrícula; nome) e a matrícula marcada em bolinhas, o nome entra
-  sozinho. O nome escrito à mão também é lido no aparelho: o botão "Ler o nome escrito automaticamente"
-  baixa uma vez (~20 MB, guardado no navegador) o reconhecedor de letra à mão do Indra OCR (`rec_hw.onnx`, do
-  Hugging Face, versão fixa) e o ONNX Runtime Web (jsDelivr); depois ele lê sozinho, sem internet. O C#
+  sozinho. O nome escrito à mão também é lido no aparelho, quando o professor toca em "Ler o nome escrito"
+  na tela da nota (só então, para a correção ficar rápida). Ao abrir, o site baixa sozinho, em segundo plano,
+  o reconhecedor de letra à mão do Indra OCR (`rec_hw.onnx`, do Hugging Face, versão fixa) e o ONNX Runtime
+  Web (jsDelivr): ~20 MB só na primeira vez, guardados no navegador; depois funciona sem internet. O C#
   (`Servicos/LeitorNome.cs`) prepara a linha como o Indra (`crop_line`, janela 3) e `NomesAlunos.Escolher`
   decide o nome, como no PC; o `js/nome.js` roda o modelo. Nos 14 nomes do teste do PC acertou todos, com e
   sem lista. O modelo tem a licença datalab-openrail-m (créditos e restrições em "Como usar" no site).

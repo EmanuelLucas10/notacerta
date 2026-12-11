@@ -17,7 +17,7 @@ public sealed class LeitorNome(IJSRuntime js)
     const int AlturaLetra = 48, Janela = 3, Altura = AlturaLetra * Janela;
     const double MargemY = 0.2, MargemX = 0.3;
 
-    /// <summary>Os arquivos do leitor (~20 MB) já estão no aparelho e ele pode ser usado.</summary>
+    /// <summary>O leitor está baixado e carregado: ler um nome é imediato.</summary>
     public bool Ativo { get; private set; }
     /// <summary>Baixando ou carregando o leitor; <see cref="Progresso"/> vai de 0 a 1.</summary>
     public bool Preparando { get; private set; }
@@ -31,21 +31,21 @@ public sealed class LeitorNome(IJSRuntime js)
 
     DotNetObjectReference<LeitorNome>? _ref;
     readonly SemaphoreSlim _uma = new(1, 1);   // o modelo lê uma prova de cada vez
-    bool _verificado;
+    Task<bool>? _preparo;
 
-    /// <summary>Vê se o leitor já foi baixado antes (então pode ler sem perguntar).</summary>
-    public async Task VerificarAsync()
+    /// <summary>
+    /// Baixa (só na primeira vez; depois vem do aparelho) e carrega o leitor. O site chama ao abrir, em
+    /// segundo plano; o botão "Ler o nome escrito" espera o mesmo preparo. Devolve false se não deu
+    /// (sem internet na primeira vez, por exemplo); a próxima chamada tenta de novo.
+    /// </summary>
+    public Task<bool> AtivarAsync()
     {
-        if (_verificado) return;
-        _verificado = true;
-        try { Ativo = await js.InvokeAsync<bool>("ncNome.guardado"); } catch (JSException) { Ativo = false; }
-        Avisar();
+        if (Ativo) return Task.FromResult(true);
+        return _preparo ??= PrepararAsync();
     }
 
-    /// <summary>Baixa (na primeira vez) e carrega o leitor. Devolve false se não deu.</summary>
-    public async Task<bool> AtivarAsync()
+    async Task<bool> PrepararAsync()
     {
-        if (Preparando) return false;
         Preparando = true; Erro = null; Progresso = 0;
         Avisar();
         _ref ??= DotNetObjectReference.Create(this);
@@ -57,6 +57,7 @@ public sealed class LeitorNome(IJSRuntime js)
         }
         catch (JSException e) { Ativo = false; Erro = "Não foi possível carregar o leitor de nomes: " + e.Message; }
         Preparando = false;
+        if (!Ativo) _preparo = null;
         Avisar();
         return Ativo;
     }
