@@ -28,6 +28,11 @@ async function onInstall(event) {
             ? { cache: 'no-cache' }
             : { integrity: asset.hash, cache: 'no-cache' }));
     await caches.open(cacheName).then(cache => cache.addAll(assetsRequests));
+
+    // Com tudo guardado, a versão nova entra logo, sem esperar todas as abas (ou o app instalado) fecharem:
+    // a próxima vez que o site for aberto ou recarregado já é a nova. A página aberta continua rodando o que
+    // já carregou (o Blazor carrega tudo na abertura), então nada se perde no meio de uma correção.
+    await self.skipWaiting();
 }
 
 async function onActivate(event) {
