@@ -147,6 +147,9 @@ necessárias e é ignorada. A variável `NOTACERTA_INDRA` aponta para outro `ind
 | `src/NotaCerta.App` | Interface WPF |
 | `src/NotaCerta.Web` | Site de correção (Blazor WebAssembly), usa os arquivos de leitura e cifra do Core |
 | `tests/NotaCerta.Tests` | Testes xUnit: PDF, leitura de fotos simuladas (girada, inclinada, com sombra e ruído), importação, servidor e túnel |
+| `assets/icone` | Desenho do ícone em SVG (normal, simplificado para 16–32 px e "maskable" para o celular) e o `gerar.py`, que cria o `.ico` do app e os ícones do site |
+
+Para mudar o ícone, edite os SVGs e rode `python assets/icone/gerar.py` (precisa do Pillow e do Chrome ou do Edge).
 
 A variável `NOTACERTA_DADOS` troca a pasta dos dados (`%APPDATA%\NotaCerta`), útil para testes.
 

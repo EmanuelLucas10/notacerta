@@ -9,6 +9,8 @@ body { margin:0; font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-se
 
 header { padding:calc(18px + env(safe-area-inset-top)) 16px 6px; }
 header.com-voltar { display:flex; align-items:center; gap:10px; }
+header.com-logo { display:flex; align-items:center; gap:12px; }
+header.com-logo .logo { width:44px; height:44px; border-radius:11px; flex:none; }
 h1 { margin:0; font-size:21px; }
 h2 { margin:0 0 4px; font-size:19px; }
 .sub { color:var(--sub); font-size:14px; margin-top:2px; }
@@ -104,6 +106,7 @@ img.quadro { width:100%; border-radius:12px; background:#fff; display:block; }
 
 /* ---------- carregamento e erro ---------- */
 .carregando { text-align:center; padding:12vh 24px 0; color:var(--sub); }
+.carregando .logo { display:block; width:96px; height:96px; margin:0 auto 14px; border-radius:22px; }
 .carregando .marca { font-size:26px; font-weight:800; color:var(--tx); margin-bottom:24px; }
 .carregando p { max-width:340px; margin:150px auto 0; font-size:14px; }
 .loading-progress { position:relative; display:block; width:7rem; height:7rem; margin:0 auto; }

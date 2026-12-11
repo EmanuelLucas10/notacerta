@@ -15,7 +15,13 @@
     <Authors>Emanuel Lucas</Authors>
     <Copyright>Emanuel Lucas</Copyright>
     <Version>3.0.0</Version>
+    <!-- Ícone do .exe, da barra de tarefas e das janelas. Gerado por assets/icone/gerar.py. -->
+    <ApplicationIcon>NotaCerta.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="NotaCerta.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\NotaCerta.Core\NotaCerta.Core.csproj" />

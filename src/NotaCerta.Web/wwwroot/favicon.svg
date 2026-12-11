@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Versão simplificada para 16 a 32 px: sem as bolinhas, traços mais grossos. -->
+  <defs>
+    <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3d7ef2"/>
+      <stop offset="1" stop-color="#1b44a8"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="104" fill="url(#fundo)"/>
+  <rect x="64" y="56" width="268" height="360" rx="36" fill="#fff"/>
+  <rect x="110" y="126" width="150" height="40" rx="20" fill="#2459c4"/>
+  <rect x="110" y="214" width="110" height="40" rx="20" fill="#2459c4"/>
+  <circle cx="352" cy="352" r="132" fill="#17a96a" stroke="#fff" stroke-width="28"/>
+  <path d="M286 356l44 44 86-94" fill="none" stroke="#fff" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
