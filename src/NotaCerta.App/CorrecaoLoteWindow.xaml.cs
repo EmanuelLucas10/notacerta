@@ -144,6 +144,17 @@ public partial class CorrecaoLoteWindow : Window
         };
         _ = Task.Run(ProcessarFilaAsync);
         AtualizarResumo();
+        TxtLinkSite.Text = EnderecoSite;
+        ImgQrSite.Source = Imagens.Qr(EnderecoSite);
+    }
+
+    /// <summary>Site de correção que roda só no celular (src/NotaCerta.Web, publicado no Netlify).</summary>
+    const string EnderecoSite = "https://notacerta10.netlify.app/";
+
+    void LinkSite_Click(object sender, RoutedEventArgs e)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(EnderecoSite) { UseShellExecute = true }); }
+        catch (Exception ex) { MessageBox.Show(this, "Não foi possível abrir o navegador: " + ex.Message, "NotaCerta"); }
     }
 
     void BtnArquivos_Click(object sender, RoutedEventArgs e)

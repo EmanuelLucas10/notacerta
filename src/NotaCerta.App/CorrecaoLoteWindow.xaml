@@ -22,6 +22,20 @@
 
                 <Button Content="Adicionar fotos do computador…" Click="BtnArquivos_Click" Margin="0,10,0,0"/>
 
+                <Border Style="{StaticResource Painel}" Margin="0,16,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Corrigir só no celular (site)" FontWeight="SemiBold" FontSize="15"/>
+                        <TextBlock Style="{StaticResource Dica}" Margin="0,4,0,8" TextWrapping="Wrap"
+                                   Text="Aponte a câmera do celular para este QR Code: o site corrige as provas no próprio aparelho, sem o computador ligado. Os resultados ficam no celular (exporte o CSV de lá)."/>
+                        <Border Background="White" CornerRadius="8" Padding="8" HorizontalAlignment="Center">
+                            <Image x:Name="ImgQrSite" Width="170" Height="170" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                        </Border>
+                        <TextBlock HorizontalAlignment="Center" Margin="0,8,0,0" FontFamily="Consolas" FontSize="12">
+                            <Hyperlink x:Name="LinkSite" Click="LinkSite_Click"><Run x:Name="TxtLinkSite"/></Hyperlink>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+
                 <TextBlock Text="Nome dos alunos" FontWeight="SemiBold" Margin="2,16,0,4"/>
                 <TextBlock x:Name="TxtNomes" Style="{StaticResource Dica}" Margin="2,0,0,6" TextWrapping="Wrap"/>
                 <Button x:Name="BtnListaAlunos" Content="Lista da turma…" Click="BtnListaAlunos_Click"/>
