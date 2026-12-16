@@ -83,9 +83,94 @@ public partial class MainWindow : Window
             }
         };
 
+        BtnAtualizar.ToolTip = $"Versão {Atualizador.VersaoAtual}. Procura uma versão mais nova no GitHub e instala sozinho.";
+        Loaded += async (_, _) =>
+        {
+            if (await Task.Run(Atualizador.LimparSobrasAsync) && TxtStatus.Text.Length == 0)
+                Status(TxtStatus, $"✓ NotaCerta atualizado para a versão {Atualizador.VersaoAtual}.");
+        };
+
         var avisos = string.Join("\n\n", new[] { aviso, avisoBanco }.Where(a => a is not null));
         if (avisos.Length > 0)
             Loaded += (_, _) => MessageBox.Show(this, avisos, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
+
+    // ---------- Atualização pelo GitHub ----------
+
+    async void BtnAtualizar_Click(object sender, RoutedEventArgs e)
+    {
+        BtnAtualizar.IsEnabled = false;
+        Status(TxtStatus, "Procurando versão nova…");
+        try
+        {
+            var nova = await Atualizador.ConsultarAsync(CancellationToken.None);
+            if (nova is null || nova.Versao <= Atualizador.VersaoAtual)
+            {
+                Status(TxtStatus, $"✓ Você já tem a versão mais recente ({Atualizador.VersaoAtual}).");
+                return;
+            }
+            if (!Atualizador.ExecutavelUnico)
+            {
+                Status(TxtStatus, $"Há a versão {nova.Versao}, mas este app está rodando pelo código. Baixe em {Atualizador.Pagina}", erro: true);
+                return;
+            }
+            InstalarAtualizacao(nova);
+        }
+        catch (Exception ex)
+        {
+            FalhaNaAtualizacao(ex);
+        }
+        finally
+        {
+            BtnAtualizar.IsEnabled = true;
+        }
+    }
+
+    void InstalarAtualizacao(VersaoPublicada nova)
+    {
+        // Perguntas sobre trabalho não salvo vêm antes do download; as outras janelas fecham com os avisos delas.
+        foreach (Window janela in OwnedWindows) janela.Close();
+        if (!IsEnabled || OwnedWindows.Count > 0 || !PodeDescartarEditor())
+        {
+            Status(TxtStatus, $"Atualização para a versão {nova.Versao} adiada.");
+            return;
+        }
+
+        var executavel = Environment.ProcessPath!;
+        var download = new AtualizacaoWindow(nova, executavel) { Owner = this };
+        if (download.ShowDialog() != true)
+        {
+            if (download.Erro is { } erro) FalhaNaAtualizacao(erro);
+            else Status(TxtStatus, "Atualização cancelada.");
+            return;
+        }
+
+        Atualizador.Substituir(executavel, download.Baixado!);
+        try
+        {
+            Atualizador.Abrir(executavel);
+        }
+        catch
+        {
+            Atualizador.Desfazer(executavel);
+            throw;
+        }
+        _editorAlterado = false;   // já perguntado acima
+        Close();
+    }
+
+    void FalhaNaAtualizacao(Exception ex)
+    {
+        Status(TxtStatus, "Não foi possível atualizar.", erro: true);
+        var motivo = ex switch
+        {
+            UnauthorizedAccessException => "O Windows não deixa gravar na pasta onde o NotaCerta está. Mova o NotaCerta.exe para outra pasta, como Documentos, e tente de novo.",
+            System.Net.Http.HttpRequestException or TaskCanceledException => "Não foi possível falar com o GitHub. Confira a internet e tente de novo.",
+            _ => ex.Message,
+        };
+        var abrir = MessageBox.Show(this, $"{motivo}\n\nA versão atual continua funcionando. Abrir a página de download no navegador?",
+            "Atualizar o NotaCerta", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (abrir == MessageBoxResult.Yes) Process.Start(new ProcessStartInfo(Atualizador.Pagina) { UseShellExecute = true });
     }
 
     // ---------- Dados da prova ----------

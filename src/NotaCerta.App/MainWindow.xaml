@@ -23,7 +23,11 @@
         <Border Style="{StaticResource Painel}">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="0,0,8,0">
-                    <TextBlock Text="NotaCerta" FontSize="26" FontWeight="Bold"/>
+                    <DockPanel>
+                        <Button x:Name="BtnAtualizar" DockPanel.Dock="Right" Content="🔄 Atualizar" Click="BtnAtualizar_Click"
+                                VerticalAlignment="Center" Padding="10,4" FontSize="12.5"/>
+                        <TextBlock Text="NotaCerta" FontSize="26" FontWeight="Bold"/>
+                    </DockPanel>
                     <TextBlock Text="gerador de provas | por Emanuel Lucas" Style="{StaticResource Dica}" FontSize="13" Margin="0,0,0,6"/>
 
                     <!-- Ações principais primeiro: o resto é configuração -->

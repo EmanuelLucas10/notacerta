@@ -96,6 +96,10 @@ dotnet publish src/NotaCerta.App -c Release -r win-x64 --self-contained -p:Publi
   cabeçalho arrastando o mouse, como no recorte de tela do Windows (dá para desligar ou reabrir pelo botão
   "Recortar cabeçalho…"). Funciona com fotos, imagens, PDF, texto e Word/LibreOffice; para .docx/.odt as
   páginas são geradas pelo Microsoft Word ou pelo LibreOffice instalado no PC.
+- **Atualizar** (botão no alto, ao lado do nome): procura a última versão nas Releases do GitHub. Se houver uma
+  mais nova, baixa o `NotaCerta.exe`, confere o SHA-256 informado pelo GitHub, troca o arquivo no mesmo lugar e
+  reabre o app. Só no executável único; a prova e o banco não são alterados. Para publicar uma versão, aumente
+  `<Version>` em `NotaCerta.App.csproj` e crie a Release `vX.Y.Z` com o arquivo `NotaCerta.exe`.
 - **Reiniciar tudo** (abaixo de "Tema escuro"): pede confirmação, guarda antes uma cópia em
   `copias\reinicio-AAAAMMDD-HHMMSS` e apaga a prova atual; o banco de questões só é apagado se marcado.
 

@@ -1,0 +1,16 @@
+<Window x:Class="NotaCerta.AtualizacaoWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Atualizar o NotaCerta" Width="420" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource CorFundo}" Foreground="{DynamicResource CorTexto}"
+        FontFamily="Segoe UI" FontSize="13.5" Loaded="Window_Loaded" Closing="Window_Closing">
+    <StackPanel Margin="18">
+        <TextBlock x:Name="TxtTitulo" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <ProgressBar x:Name="Barra" Height="10" Margin="0,12,0,0" Maximum="1"/>
+        <TextBlock x:Name="TxtProgresso" Style="{StaticResource Dica}" Margin="0,6,0,0"/>
+        <TextBlock Style="{StaticResource Dica}" Margin="0,6,0,0" TextWrapping="Wrap"
+                   Text="Quando terminar, o NotaCerta fecha e abre de novo sozinho. A prova e o banco de questões continuam como estão."/>
+        <Button Content="Cancelar" IsCancel="True" HorizontalAlignment="Right" Margin="0,16,0,0" MinWidth="90"/>
+    </StackPanel>
+</Window>
