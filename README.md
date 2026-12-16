@@ -4,6 +4,12 @@ App desktop para Windows (C# / WPF) que gera provas em várias versões embaralh
 Cada versão traz um quadro GABARITO com QR Code cifrado pela senha do professor, bolinhas para o aluno
 marcar e marcadores para a leitura automática.
 
+## Baixar
+
+Baixe o [NotaCerta.exe](https://github.com/EmanuelLucas10/notacerta/releases/latest/download/NotaCerta.exe) e abra
+(Windows 10 2004 ou mais novo, 64 bits; não precisa instalar nada). O arquivo não tem assinatura digital, então o Windows
+pode mostrar "O Windows protegeu o computador": clique em "Mais informações" → "Executar assim mesmo".
+
 ## Como rodar
 
 Requer o .NET 10 SDK.

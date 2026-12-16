@@ -19,6 +19,13 @@
     <ApplicationIcon>NotaCerta.ico</ApplicationIcon>
   </PropertyGroup>
 
+  <!-- Executável único: leva tudo dentro, inclusive a pasta LatoFont (sem ela o PDF sai com outra fonte). -->
+  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
   <ItemGroup>
     <Resource Include="NotaCerta.ico" />
   </ItemGroup>
