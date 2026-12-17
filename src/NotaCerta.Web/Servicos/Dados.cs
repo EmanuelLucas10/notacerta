@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.JSInterop;
 using NotaCerta.Core;
 
@@ -22,17 +23,57 @@ public sealed class ResultadoSalvo
     public bool NomeConfirmar { get; set; }
     /// <summary>O texto como o leitor viu na folha (antes de corrigir ou casar com a lista).</summary>
     public string NomeLido { get; set; } = "";
+    /// <summary>Linhas certas do quadro: cada objetiva e cada item de V ou F conta uma.</summary>
     public int Acertos { get; set; }
     public int Total { get; set; }
     public int EmBranco { get; set; }
     public int Anuladas { get; set; }
     public double Nota { get; set; }
-    /// <summary>Marcações lidas, uma letra por questão ("-" em branco, "*" mais de uma).</summary>
+    /// <summary>A prova tem pontos por questão: a nota é a soma deles, não de 0 a 10.</summary>
+    public bool UsaValores { get; set; }
+    /// <summary>Máximo das questões do quadro. Os resultados salvos antes deste campo são todos de 0 a 10.</summary>
+    public double NotaMaxima { get; set; } = 10;
+    /// <summary>Pontos das discursivas, que o professor corrige e soma à mão (fora da nota e do máximo).</summary>
+    public double ValorAbertas { get; set; }
+    /// <summary>Como cada linha aparece na folha ("7", "12b"). Vazio quando são só 1, 2, 3…</summary>
+    public List<string> Rotulos { get; set; } = [];
+    /// <summary>Marcações lidas, uma letra por linha ("-" em branco, "*" mais de uma).</summary>
     public string Marcadas { get; set; } = "";
     public string Gabarito { get; set; } = "";
     public string Assinatura { get; set; } = "";
     /// <summary>Recorte da linha do nome (JPEG em data URL), para conferir ou digitar o nome.</summary>
     public string RecorteNome { get; set; } = "";
+
+    [JsonIgnore] public string NotaTexto => Nota.ToString(UsaValores ? "0.0#" : "0.0");
+    public string Rotulo(int linha) => linha < Rotulos.Count ? Rotulos[linha] : (linha + 1).ToString();
+
+    public static string Pontos(double p) => p.ToString("0.##") + (p is > 0 and < 2 ? " ponto" : " pontos");
+
+    /// <summary>O resultado de uma folha corrigida, ainda sem número nem nome.</summary>
+    public static ResultadoSalvo De(Analise a, string recorteNome)
+    {
+        var leitura = a.Leitura!;
+        var c = a.Correcao!;
+        var rotulos = c.Itens.Select(i => i.Rotulo).ToList();
+        return new ResultadoSalvo
+        {
+            IdProva = leitura.IdProva,
+            Matricula = leitura.Matricula ?? "",
+            Acertos = c.Acertos,
+            Total = c.Total,
+            EmBranco = c.EmBranco,
+            Anuladas = c.Anuladas,
+            Nota = Math.Round(c.Nota, 2),
+            UsaValores = c.UsaValores,
+            NotaMaxima = Math.Round(c.NotaMaxima, 2),
+            ValorAbertas = Math.Round(c.ValorAbertas, 2),
+            Rotulos = rotulos.Where((r, i) => r != (i + 1).ToString()).Any() ? rotulos : [],
+            Marcadas = leitura.RespostasLidas,
+            Gabarito = a.Gabarito!.Letras,
+            Assinatura = CorrecaoAoVivo.Assinatura(leitura),
+            RecorteNome = recorteNome,
+        };
+    }
 }
 
 /// <summary>Resultados e lista da turma, guardados no armazenamento local do navegador (nada vai para servidor).</summary>
@@ -86,23 +127,8 @@ public sealed class Dados(IJSRuntime js)
 
     public async Task<ResultadoSalvo> AdicionarAsync(Analise a, string recorteNome)
     {
-        var leitura = a.Leitura!;
-        var c = a.Correcao!;
-        var r = new ResultadoSalvo
-        {
-            Numero = Resultados.Count == 0 ? 1 : Resultados.Max(x => x.Numero) + 1,
-            IdProva = leitura.IdProva,
-            Matricula = leitura.Matricula ?? "",
-            Acertos = c.Acertos,
-            Total = c.Total,
-            EmBranco = c.EmBranco,
-            Anuladas = c.Anuladas,
-            Nota = Math.Round(c.Nota10, 2),
-            Marcadas = CorrecaoAoVivo.Assinatura(leitura).Split('|')[2],
-            Gabarito = a.Gabarito!.Letras,
-            Assinatura = CorrecaoAoVivo.Assinatura(leitura),
-            RecorteNome = recorteNome,
-        };
+        var r = ResultadoSalvo.De(a, recorteNome);
+        r.Numero = Resultados.Count == 0 ? 1 : Resultados.Max(x => x.Numero) + 1;
         var aluno = NomesAlunos.PorMatricula(r.Matricula, Turma);
         if (aluno is not null) { r.Nome = aluno.Nome; r.OrigemNome = "matricula"; }
         Resultados.Add(r);
@@ -122,16 +148,39 @@ public sealed class Dados(IJSRuntime js)
         await SalvarResultadosAsync();
     }
 
+    /// <summary>
+    /// A média para o alto da lista. Com provas de máximos diferentes, somar as notas enganaria (7 de 8 não é
+    /// 7 de 10): aí sai a média do aproveitamento de cada prova, em porcentagem.
+    /// </summary>
+    public string MediaTexto()
+    {
+        if (Resultados.Count == 0) return "";
+        string texto;
+        if (Resultados.Select(r => r.NotaMaxima).Distinct().Count() == 1)
+        {
+            var maxima = Resultados[0].NotaMaxima;
+            texto = $"média {Resultados.Average(r => r.Nota).ToString(Resultados.Any(r => r.UsaValores) ? "0.0#" : "0.0")}"
+                + (maxima == 10 ? "" : $" de {maxima:0.##}");
+        }
+        else
+        {
+            var aproveitamento = Resultados.Where(r => r.NotaMaxima > 0).Average(r => r.Nota / r.NotaMaxima);
+            texto = $"aproveitamento médio {aproveitamento * 100:0}% (as provas valem notas máximas diferentes)";
+        }
+        return texto + (Resultados.Any(r => r.ValorAbertas > 0) ? " · sem as discursivas" : "");
+    }
+
     /// <summary>CSV para Excel/Planilhas em português (";" e vírgula decimal).</summary>
     public string Csv()
     {
         var pt = CultureInfo.GetCultureInfo("pt-BR");
         var sb = new StringBuilder("﻿");
-        sb.AppendLine("Nº;Nome;Matrícula;Prova;Nota;Acertos;Questões;Em branco;Anuladas;Respostas;Gabarito;Data");
+        sb.AppendLine("Nº;Nome;Matrícula;Prova;Nota;Acertos;Questões;Em branco;Anuladas;Respostas;Gabarito;Data;Nota máxima;Discursivas (pontos à parte)");
         foreach (var r in Resultados.OrderBy(r => r.Numero))
             sb.AppendLine(string.Join(';',
                 r.Numero.ToString(pt), Campo(r.Nome), Campo(r.Matricula), r.IdProva, r.Nota.ToString("0.0#", pt),
-                r.Acertos, r.Total, r.EmBranco, r.Anuladas, r.Marcadas, r.Gabarito, r.Quando.ToString("dd/MM/yyyy HH:mm", pt)));
+                r.Acertos, r.Total, r.EmBranco, r.Anuladas, r.Marcadas, r.Gabarito, r.Quando.ToString("dd/MM/yyyy HH:mm", pt),
+                r.NotaMaxima.ToString("0.0#", pt), r.ValorAbertas.ToString("0.##", pt)));
         return sb.ToString();
     }
 

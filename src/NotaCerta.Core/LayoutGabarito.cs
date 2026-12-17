@@ -75,7 +75,7 @@ public sealed class LayoutGabarito
     /// <summary>Centros dos marcadores: superior esquerdo, superior direito, inferior direito, inferior esquerdo.</summary>
     public Ponto[] Marcadores { get; private set; } = [];
 
-    /// <summary>[questão, alternativa] → centro da bolinha.</summary>
+    /// <summary>[linha, alternativa] → centro da bolinha. Nos itens de V ou F só valem as duas primeiras.</summary>
     public Ponto[,] Bolhas { get; private set; } = new Ponto[0, 0];
 
     /// <summary>[dígito da matrícula, valor 0–9] → centro da bolinha.</summary>
@@ -100,7 +100,7 @@ public sealed class LayoutGabarito
     void MontarCompacto(InfoLayout info)
     {
         var textos = new List<TextoLayout>();
-        int n = info.Questoes, a = info.Alternativas, d = info.Digitos;
+        int n = info.Linhas, a = info.Alternativas, d = info.Digitos;
 
         Qr = new Retangulo(0, 0, TamQr, TamQr);
         textos.Add(new(new(0, TamQr + 2, TamQr, 14), "GABARITO", 11, AlinhamentoTexto.Centro, Negrito: true));
@@ -148,12 +148,15 @@ public sealed class LayoutGabarito
             int col = i / linhasPorColuna, lin = i % linhasPorColuna;
             var xc = xDir + col * (larguraColuna + EspacoColunasCompacto);
             var yc = TopoCorpoCompacto + PassoLinha / 2 + lin * PassoLinha;
-            textos.Add(new(new(xc - 2, yc - 6, NumeroCompacto - 3, 12), (i + 1).ToString("00"), 8.5f, AlinhamentoTexto.Direita, Negrito: true));
-            for (int j = 0; j < a; j++)
+            var linha = info.Linha(i);
+            textos.Add(linha.VerdadeiroFalso
+                ? new(new(xc - 7, yc - 6, NumeroCompacto + 2, 12), linha.Rotulo, 7.5f, AlinhamentoTexto.Direita, Negrito: true)
+                : new(new(xc - 2, yc - 6, NumeroCompacto - 3, 12), linha.Numero.ToString("00"), 8.5f, AlinhamentoTexto.Direita, Negrito: true));
+            for (int j = 0; j < linha.Bolhas; j++)
             {
                 var c = new Ponto(xc + NumeroCompacto + PassoBolha / 2 + j * PassoBolha, yc);
                 Bolhas[i, j] = c;
-                textos.Add(new(new(c.X - 5, c.Y - 4, 10, 8), Letras.De(j).ToString(), 6, AlinhamentoTexto.Centro, Cor: "#666666"));
+                textos.Add(new(new(c.X - 5, c.Y - 4, 10, 8), linha.Letra(j).ToString(), 6, AlinhamentoTexto.Centro, Cor: "#666666"));
             }
         }
         for (int j = 0; j < d; j++)
@@ -282,6 +285,7 @@ public sealed class LayoutGabarito
         return Math.Max(1, (int)Math.Floor((disponivel + EspacoColunas) / (larguraColuna + EspacoColunas)));
     }
 
+    /// <summary>Linhas que cabem no quadro (cada objetiva ocupa uma; cada item de V ou F, também).</summary>
     public static int MaxQuestoes(int alternativas, int digitos) =>
         ColunasCompacto(Math.Clamp(alternativas, DadosProva.MinAlternativas, Questao.MaxAlternativas), digitos) * MaxLinhasPorColuna;
 
@@ -321,7 +325,8 @@ public sealed class LayoutGabarito
 
         void Bolha(Ponto c) =>
             sb.Append($"<circle cx='{F(c.X)}' cy='{F(c.Y)}' r='{F(RaioBolha)}' fill='none' stroke='#000' stroke-width='0.75'/>");
-        foreach (var c in Bolhas) Bolha(c);
+        for (int i = 0; i < Info.Linhas; i++)
+            for (int j = 0; j < Info.Linha(i).Bolhas; j++) Bolha(Bolhas[i, j]);
         foreach (var c in BolhasMatricula) Bolha(c);
 
         // QR desenhado como retângulos, juntando módulos escuros vizinhos na mesma linha.

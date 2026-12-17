@@ -81,7 +81,7 @@ public sealed class Motor(IJSRuntime js)
             _ultimaLida = assinatura;
         }
 
-        var correcao = Corretor.Corrigir(gabarito.Respostas, leitura.Alternativas, leitura.Anuladas);
+        var correcao = Corretor.Corrigir(gabarito, leitura);
         return new(EstadoLeitura.Pronto, "Prova corrigida.", leitura, gabarito, correcao, cantos);
     }
 

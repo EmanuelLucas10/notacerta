@@ -70,7 +70,7 @@ public partial class MontarProvaWindow : Window
         Recarregar();
     }
 
-    TipoQuestao? Tipo => CmbTipo.SelectedIndex switch { 1 => TipoQuestao.Objetiva, 2 => TipoQuestao.Aberta, _ => null };
+    TipoQuestao? Tipo => CmbTipo.SelectedIndex switch { 1 => TipoQuestao.Objetiva, 2 => TipoQuestao.Aberta, 3 => TipoQuestao.VerdadeiroFalso, _ => null };
 
     HashSet<string> Excluidas() =>
         ChkEvitarDaProva.IsChecked == true ? _prova.Select(q => q.Id).ToHashSet() : [];

@@ -61,8 +61,8 @@ public sealed class BancoQuestoes
             .Where(q =>
             {
                 if (termos.Count == 0) return true;
-                var alvo = ChaveBusca(string.Join(" \u0001 ",
-                    [q.Enunciado, q.Disciplina, q.Conteudo, .. q.Objetiva ? q.Alternativas : []]));
+                var alvo = ChaveBusca(TextoRico.Simples(string.Join(" \u0001 ",
+                    [q.Enunciado, q.Disciplina, q.Conteudo, .. q.Objetiva ? q.Alternativas : [], .. q.VerdadeiroFalso ? q.Itens.Select(i => i.Texto) : []])));
                 return termos.All(alvo.Contains);
             })
             .OrderByDescending(q => q.AlteradaEm ?? DateTime.MinValue)

@@ -26,7 +26,8 @@ public sealed record FotoRecebida(string Id, int Ordem, string Caminho, DateTime
 /// <summary>Um quadro da câmera ao vivo, para o PC tentar ler.</summary>
 public sealed record QuadroCamera(byte[] Imagem, string Senha, string Dispositivo, bool AceitarMesmaFolha);
 
-public sealed record ItemResposta(int Numero, string Marcada, string Correta, bool Acertou);
+/// <summary><c>Numero</c>: "7" numa objetiva, "12b" num item de verdadeiro ou falso.</summary>
+public sealed record ItemResposta(string Numero, string Marcada, string Correta, bool Acertou);
 
 /// <summary>
 /// Resposta a um quadro da câmera. <c>Estado</c>: procurando, enquadrar, poucaluz, codigoinvalido,
@@ -43,6 +44,8 @@ public sealed record RespostaQuadro(
     int? Acertos = null,
     int? Total = null,
     double? Nota = null,
+    double? NotaMaxima = null,
+    double? ValorAbertas = null,
     int? EmBranco = null,
     int? Anuladas = null,
     IReadOnlyList<ItemResposta>? Itens = null,

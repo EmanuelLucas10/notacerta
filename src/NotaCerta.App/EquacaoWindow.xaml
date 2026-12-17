@@ -1,0 +1,30 @@
+<Window x:Class="NotaCerta.EquacaoWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Equação — NotaCerta" Width="640" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource CorFundo}" Foreground="{DynamicResource CorTexto}"
+        FontFamily="Segoe UI" FontSize="13.5">
+    <StackPanel Margin="20">
+        <TextBlock Style="{StaticResource Dica}"
+                   Text="Clique num botão para inserir. Preencha o que fica entre chaves { }; quem conhece LaTeX pode digitar direto."/>
+        <WrapPanel x:Name="PainelBotoes" Margin="0,10,0,0"/>
+
+        <TextBlock Text="Equação" Style="{StaticResource Rotulo}"/>
+        <TextBox x:Name="TxtLatex" FontFamily="Consolas" FontSize="15" Height="60" TextWrapping="Wrap" AcceptsReturn="False"
+                 VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" TextChanged="TxtLatex_TextChanged"/>
+
+        <TextBlock Text="Como fica na prova" Style="{StaticResource Rotulo}"/>
+        <Border Style="{StaticResource Painel}" MinHeight="90" Padding="14">
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                <TextBlock x:Name="TxtPrevia" FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </ScrollViewer>
+        </Border>
+        <TextBlock x:Name="TxtErro" Foreground="{DynamicResource CorErro}" TextWrapping="Wrap" Margin="0,6,0,0" MinHeight="20"/>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+            <Button x:Name="BtnInserir" Content="Inserir" Style="{StaticResource BotaoPrimario}" IsDefault="True" Click="BtnInserir_Click" MinWidth="110"/>
+            <Button Content="Cancelar" IsCancel="True" Margin="8,0,0,0" MinWidth="100"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

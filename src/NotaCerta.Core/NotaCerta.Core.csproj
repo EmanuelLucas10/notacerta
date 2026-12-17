@@ -8,6 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="CSharpMath.Rendering" Version="0.5.1" />
     <PackageReference Include="DocumentFormat.OpenXml" Version="3.5.1" />
     <PackageReference Include="PdfPig" Version="0.1.16" />
     <PackageReference Include="QuestPDF" Version="2025.12.4" />
@@ -18,6 +19,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Recursos\indra_nomes.py" LogicalName="NotaCerta.indra_nomes.py" />
     <EmbeddedResource Include="Recursos\nomes_comuns.txt" LogicalName="NotaCerta.nomes_comuns.txt" />
+    <EmbeddedResource Include="Recursos\gabarito.html" LogicalName="NotaCerta.gabarito.html" />
   </ItemGroup>
 
 </Project>

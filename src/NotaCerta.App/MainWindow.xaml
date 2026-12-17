@@ -43,6 +43,8 @@
                         <Button Content="📄 Importar questões" Click="BtnImportarQuestoes_Click" Margin="3,0,0,0" Padding="6,7"
                                 ToolTip="De um arquivo (PDF, Word…) ou de fotos pelo celular."/>
                     </UniformGrid>
+                    <Button Content="📣 Gabarito para os alunos…" Click="BtnLiberarGabarito_Click" Margin="0,6,0,0" Padding="6,7"
+                            ToolTip="Depois da prova: link, página ou PDF em que cada aluno vê as respostas da prova dele."/>
                     <TextBlock x:Name="TxtStatus" TextWrapping="Wrap" Margin="0,8,0,0"/>
 
                     <TextBlock Text="Cabeçalho" Style="{StaticResource Secao}"/>
@@ -113,6 +115,24 @@
                         <RadioButton x:Name="RbAltOutro" Content="Outro:" GroupName="NumAlt" Checked="NumAlternativas_Changed"/>
                         <TextBox x:Name="TxtAltOutro" Width="40" Margin="6,0,0,0" TextChanged="NumAlternativas_Changed"
                                  ToolTip="De 2 a 5"/>
+                    </StackPanel>
+
+                    <TextBlock Text="Embaralhar em cada versão" Style="{StaticResource Rotulo}"/>
+                    <WrapPanel>
+                        <CheckBox x:Name="ChkEmbaralharQuestoes" Content="Questões" Margin="0,0,18,0" Checked="Opcoes_Changed" Unchecked="Opcoes_Changed"/>
+                        <CheckBox x:Name="ChkEmbaralharAlternativas" Content="Alternativas e itens V/F" Checked="Opcoes_Changed" Unchecked="Opcoes_Changed"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="TxtAvisoEmbaralhar" Style="{StaticResource Dica}" Margin="0,3,0,0"
+                               Text="Todas as versões sairão iguais; só o código muda."/>
+
+                    <TextBlock Text="Valor das questões" Style="{StaticResource Rotulo}"/>
+                    <CheckBox x:Name="ChkValores" Content="Cada questão tem o seu valor em pontos" Checked="Opcoes_Changed" Unchecked="Opcoes_Changed"
+                              ToolTip="O valor sai impresso em cada questão e a soma, no cabeçalho. Desligado, todas valem igual e a nota vai de 0 a 10."/>
+                    <StackPanel x:Name="PainelValores" Orientation="Horizontal" Margin="0,6,0,0">
+                        <TextBlock Text="Dividir" VerticalAlignment="Center"/>
+                        <TextBox x:Name="TxtValorTotal" Text="10" Width="52" Margin="6,0"/>
+                        <TextBlock Text="pontos" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <Button Content="por igual" Click="BtnDividirValor_Click" Padding="10,4"/>
                     </StackPanel>
 
                     <TextBlock Text="Senha do gabarito" Style="{StaticResource Rotulo}"/>
@@ -194,7 +214,7 @@
         </Border>
 
         <!-- Coluna direita: lista e editor de questões -->
-        <Grid Grid.Column="2">
+        <Grid x:Name="ColunaDireita" Grid.Column="2" SizeChanged="ColunaDireita_SizeChanged">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*" MinHeight="120"/>
@@ -212,7 +232,7 @@
                 </ListBox.ItemTemplate>
             </ListBox>
 
-            <WrapPanel Grid.Row="2" Orientation="Horizontal" Margin="0,8,0,4">
+            <WrapPanel x:Name="BotoesLista" Grid.Row="2" Orientation="Horizontal" Margin="0,8,0,4" SizeChanged="ColunaDireita_SizeChanged">
                 <WrapPanel.Resources>
                     <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                         <Setter Property="Margin" Value="0,0,6,6"/>
@@ -229,11 +249,30 @@
                         ToolTip="Guarda no banco de questões todas as questões desta prova, na disciplina que você escolher."/>
             </WrapPanel>
 
-            <Border Grid.Row="3" Style="{StaticResource Painel}">
-                <StackPanel>
+            <!-- O editor rola quando não cabe; o rodapé, com o botão de salvar, fica sempre à vista. -->
+            <Border x:Name="CaixaEditor" Grid.Row="3" Style="{StaticResource Painel}">
+                <DockPanel>
+                <StackPanel DockPanel.Dock="Bottom">
+                    <DockPanel Margin="0,10,0,0" LastChildFill="True">
+                        <StackPanel x:Name="PainelValorQuestao" DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0">
+                            <TextBlock Text="Vale" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBox x:Name="TxtValor" Width="56" TextChanged="Editor_Changed"/>
+                            <TextBlock Text="pontos" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                        </StackPanel>
+                        <Button x:Name="BtnSalvarQuestao" Content="Adicionar questão" Style="{StaticResource BotaoPrimario}"
+                                Click="BtnSalvarQuestao_Click" Margin="0,0,8,0"/>
+                        <Button Content="Limpar" Click="BtnNova_Click" Margin="0,0,12,0"/>
+                        <TextBlock x:Name="TxtStatusEditor" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    </DockPanel>
+                    <TextBlock Style="{StaticResource Dica}" Margin="0,6,0,0"
+                               Text="Ctrl+Enter salva a questão. Com as alternativas embaralhadas, evite “todas as anteriores”."/>
+                </StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-10,0">
+                <StackPanel x:Name="PainelEditor" Margin="0,0,10,0">
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                             <RadioButton x:Name="RbObjetiva" Content="Objetiva" GroupName="Tipo" Margin="0,0,14,0" Checked="Tipo_Changed"/>
+                            <RadioButton x:Name="RbVF" Content="Verdadeiro ou falso" GroupName="Tipo" Margin="0,0,14,0" Checked="Tipo_Changed"/>
                             <RadioButton x:Name="RbAberta" Content="Aberta (discursiva)" GroupName="Tipo" Checked="Tipo_Changed"/>
                         </StackPanel>
                         <TextBlock x:Name="LblEditor" Text="Nova questão" FontSize="15" FontWeight="SemiBold"/>
@@ -261,7 +300,25 @@
                                   ToolTip="Ao salvar, a questão também fica no banco de questões, para usar em outras provas."/>
                     </Grid>
 
-                    <TextBlock Text="Enunciado" Style="{StaticResource Rotulo}"/>
+                    <DockPanel Margin="0,8,0,4" LastChildFill="False">
+                        <TextBlock Text="Enunciado" VerticalAlignment="Center" FontSize="12.5" Foreground="{DynamicResource CorTextoSuave}"/>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <StackPanel.Resources>
+                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                    <Setter Property="Padding" Value="9,2"/>
+                                    <Setter Property="MinWidth" Value="32"/>
+                                    <Setter Property="Margin" Value="4,0,0,0"/>
+                                    <Setter Property="Focusable" Value="False"/>
+                                </Style>
+                            </StackPanel.Resources>
+                            <Button Content="N" FontWeight="Bold" Tag="b" Click="BtnFormatar_Click" ToolTip="Negrito (Ctrl+B). Vale para o campo onde está o cursor, também nas alternativas."/>
+                            <Button Content="I" FontStyle="Italic" Tag="i" Click="BtnFormatar_Click" ToolTip="Itálico (Ctrl+I)"/>
+                            <Button Tag="u" Click="BtnFormatar_Click" ToolTip="Sublinhado (Ctrl+U)"><TextBlock Text="S" TextDecorations="Underline"/></Button>
+                            <Button Content="x₂" Tag="sub" Click="BtnFormatar_Click" ToolTip="Subscrito, como em H₂O"/>
+                            <Button Content="x²" Tag="sup" Click="BtnFormatar_Click" ToolTip="Sobrescrito, como em m²"/>
+                            <Button Content="√x  Equação…" Click="BtnEquacao_Click" ToolTip="Insere uma equação, ou edita a que está no cursor (Ctrl+E)"/>
+                        </StackPanel>
+                    </DockPanel>
                     <TextBox x:Name="TxtEnunciado" Height="64" AcceptsReturn="True" TextWrapping="Wrap"
                              VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"
                              TextChanged="Editor_Changed"/>
@@ -292,6 +349,7 @@
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="44"/>
                                 <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <Grid.RowDefinitions>
                                 <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
@@ -306,7 +364,46 @@
                             <TextBox x:Name="TxtAltC" Grid.Row="2" Grid.Column="1" Margin="0,2" TextWrapping="Wrap" TextChanged="Editor_Changed"/>
                             <TextBox x:Name="TxtAltD" Grid.Row="3" Grid.Column="1" Margin="0,2" TextWrapping="Wrap" TextChanged="Editor_Changed"/>
                             <TextBox x:Name="TxtAltE" Grid.Row="4" Grid.Column="1" Margin="0,2" TextWrapping="Wrap" TextChanged="Editor_Changed"/>
+                            <Button x:Name="BtnImgA" Grid.Row="0" Grid.Column="2" Margin="6,2,0,2" Padding="8,2" MinWidth="40" Click="BtnImagemAlternativa_Click"/>
+                            <Button x:Name="BtnImgB" Grid.Row="1" Grid.Column="2" Margin="6,2,0,2" Padding="8,2" MinWidth="40" Click="BtnImagemAlternativa_Click"/>
+                            <Button x:Name="BtnImgC" Grid.Row="2" Grid.Column="2" Margin="6,2,0,2" Padding="8,2" MinWidth="40" Click="BtnImagemAlternativa_Click"/>
+                            <Button x:Name="BtnImgD" Grid.Row="3" Grid.Column="2" Margin="6,2,0,2" Padding="8,2" MinWidth="40" Click="BtnImagemAlternativa_Click"/>
+                            <Button x:Name="BtnImgE" Grid.Row="4" Grid.Column="2" Margin="6,2,0,2" Padding="8,2" MinWidth="40" Click="BtnImagemAlternativa_Click"/>
                         </Grid>
+                        <StackPanel x:Name="PainelTamanhoImagens" Orientation="Horizontal" Margin="44,4,0,0">
+                            <TextBlock Text="Imagens das alternativas:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <ComboBox x:Name="CmbTamanhoImagens" Width="120" SelectionChanged="Editor_Changed">
+                                <ComboBoxItem Content="Pequenas"/>
+                                <ComboBoxItem Content="Médias" IsSelected="True"/>
+                                <ComboBoxItem Content="Grandes"/>
+                            </ComboBox>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel x:Name="PainelVF" Visibility="Collapsed">
+                        <TextBlock Text="Itens — marque se cada um é verdadeiro ou falso" Style="{StaticResource Rotulo}"/>
+                        <ScrollViewer x:Name="RolagemItens" MaxHeight="172" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl x:Name="LstItensVF" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,2,4,2">
+                                            <TextBlock Text="{Binding Rotulo}" Width="22" VerticalAlignment="Center"/>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Width="84">
+                                                <RadioButton Content="V" IsChecked="{Binding V}" Margin="0,0,10,0" AutomationProperties.Name="Verdadeiro"/>
+                                                <RadioButton Content="F" IsChecked="{Binding F}" AutomationProperties.Name="Falso"/>
+                                            </StackPanel>
+                                            <Button DockPanel.Dock="Right" Content="✕" Padding="8,2" Margin="6,0,0,0" Click="BtnTirarItem_Click" ToolTip="Tirar este item"/>
+                                            <TextBox Text="{Binding Texto, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                            <Button x:Name="BtnMaisItem" Content="+ Item" Click="BtnMaisItem_Click" Padding="10,3"/>
+                            <TextBlock Style="{StaticResource Dica}" VerticalAlignment="Center" Margin="10,0,0,0"
+                                       Text="Cada item ganha uma linha V/F no gabarito e vale uma parte igual da questão."/>
+                        </StackPanel>
                     </StackPanel>
 
                     <StackPanel x:Name="PainelAberta" Visibility="Collapsed">
@@ -318,15 +415,17 @@
                         </StackPanel>
                     </StackPanel>
 
-                    <DockPanel Margin="0,10,0,0" LastChildFill="True">
-                        <Button x:Name="BtnSalvarQuestao" Content="Adicionar questão" Style="{StaticResource BotaoPrimario}"
-                                Click="BtnSalvarQuestao_Click" Margin="0,0,8,0"/>
-                        <Button Content="Limpar" Click="BtnNova_Click" Margin="0,0,12,0"/>
-                        <TextBlock x:Name="TxtStatusEditor" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                    </DockPanel>
-                    <TextBlock Style="{StaticResource Dica}" Margin="0,6,0,0"
-                               Text="Ctrl+Enter salva a questão. As alternativas são embaralhadas em cada versão, então evite “todas as anteriores”."/>
+                    <Border x:Name="PainelPrevia" Visibility="Collapsed" Margin="0,8,0,0" Padding="10,6" CornerRadius="6" BorderThickness="1"
+                            BorderBrush="{DynamicResource CorBorda}">
+                        <StackPanel>
+                            <TextBlock Text="Como fica na prova" Style="{StaticResource Dica}" Margin="0,0,0,2"/>
+                            <StackPanel x:Name="LinhasPrevia"/>
+                        </StackPanel>
+                    </Border>
+
                 </StackPanel>
+                </ScrollViewer>
+                </DockPanel>
             </Border>
         </Grid>
     </Grid>

@@ -74,7 +74,7 @@ public sealed class CorrecaoAoVivo
             _ultimaLida[dispositivo] = assinatura;
         }
 
-        var correcao = Corretor.Corrigir(gabarito.Respostas, leitura.Alternativas, leitura.Anuladas);
+        var correcao = Corretor.Corrigir(gabarito, leitura);
         return new(EstadoAoVivo.Pronto, "Prova corrigida.", leitura, gabarito, correcao, cantos);
     }
 
@@ -114,10 +114,5 @@ public sealed class CorrecaoAoVivo
     }
 
     public static string Assinatura(LeituraFolha l) =>
-        l.IdProva + "|" + l.Matricula + "|" + new string(l.Marcacoes.Select(m => m.Situacao switch
-        {
-            SituacaoMarcacao.Marcada => Letras.De(m.Alternativa!.Value),
-            SituacaoMarcacao.Multipla => '*',
-            _ => '-',
-        }).ToArray());
+        l.IdProva + "|" + l.Matricula + "|" + l.RespostasLidas;
 }

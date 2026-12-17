@@ -131,8 +131,12 @@
 {
     <div class="tela resultado">
         <div class="nota-grande">
-            <div class="valor">@at.Salvo.Nota.ToString("0.0")</div>
-            <div class="meio">@at.Salvo.Acertos de @at.Salvo.Total acertos</div>
+            <div class="valor">@at.Salvo.NotaTexto</div>
+            <div class="meio">@(at.Salvo.UsaValores ? $"de {ResultadoSalvo.Pontos(at.Salvo.NotaMaxima)} · " : "")@at.Salvo.Acertos de @at.Salvo.Total acertos</div>
+            @if (at.Salvo.ValorAbertas > 0)
+            {
+                <div class="discursivas">✍ Falta somar as discursivas: até @ResultadoSalvo.Pontos(at.Salvo.ValorAbertas), corrigidas à mão.</div>
+            }
             <div class="det">
                 Prova @at.Salvo.IdProva@(at.Salvo.Matricula.Length > 0 ? $" · matrícula {at.Salvo.Matricula}" : "")
                 · @at.Salvo.EmBranco em branco@(at.Salvo.Anuladas > 0 ? $" · {at.Salvo.Anuladas} anulada(s)" : "")
@@ -151,13 +155,13 @@
                    PodeLer="PodeLerNome(at.Salvo)" AoLer="LerNomeDaProva" Pedido="_pedidosNome.Contains(at.Salvo.Id)" />
 
         <div class="chips">
-            @for (int i = 0; i < at.Salvo.Total; i++)
+            @for (int i = 0; i < at.Salvo.Total && i < at.Salvo.Gabarito.Length; i++)
             {
                 var marcada = i < at.Salvo.Marcadas.Length ? at.Salvo.Marcadas[i] : '-';
                 var correta = at.Salvo.Gabarito[i];
                 var acertou = marcada == correta;
                 <span class="chip @(acertou ? "ok" : "er")">
-                    @(i + 1) @(marcada == '*' ? "2+" : marcada.ToString()) @(acertou ? "✓" : "✗")
+                    @at.Salvo.Rotulo(i) @(marcada == '*' ? "2+" : marcada.ToString()) @(acertou ? "✓" : "✗")
                     @if (!acertou)
                     {
                         <small> gab. @correta</small>
@@ -196,7 +200,7 @@
                     @Dados.Resultados.Count @(Dados.Resultados.Count == 1 ? "prova" : "provas")
                     @if (Dados.Resultados.Count > 0)
                     {
-                        <text> · média @Dados.Resultados.Average(r => r.Nota).ToString("0.0")</text>
+                        <text> · @Dados.MediaTexto()</text>
                     }
                 </div>
             </div>
@@ -221,7 +225,7 @@
                                 <span class="@(r.Nome.Length == 0 ? "sem-nome" : "")">@(r.Nome.Length > 0 ? r.Nome : "sem nome")</span>
                                 <small>Prova @r.IdProva@(r.Matricula.Length > 0 ? $" · mat. {r.Matricula}" : "") · @r.Acertos/@r.Total</small>
                             </span>
-                            <span class="nota">@r.Nota.ToString("0.0")</span>
+                            <span class="nota">@r.NotaTexto@if (r.UsaValores) {<small> /@r.NotaMaxima.ToString("0.##")</small>}</span>
                         </li>
                     }
                 </ul>
@@ -239,18 +243,22 @@
             <div><h1>Prova nº @d.Numero</h1><div class="sub">@d.Quando.ToString("dd/MM/yyyy HH:mm")</div></div>
         </header>
         <div class="nota-grande">
-            <div class="valor">@d.Nota.ToString("0.0")</div>
-            <div class="meio">@d.Acertos de @d.Total acertos</div>
+            <div class="valor">@d.NotaTexto</div>
+            <div class="meio">@(d.UsaValores ? $"de {ResultadoSalvo.Pontos(d.NotaMaxima)} · " : "")@d.Acertos de @d.Total acertos</div>
+            @if (d.ValorAbertas > 0)
+            {
+                <div class="discursivas">✍ Falta somar as discursivas: até @ResultadoSalvo.Pontos(d.ValorAbertas), corrigidas à mão.</div>
+            }
             <div class="det">Prova @d.IdProva@(d.Matricula.Length > 0 ? $" · matrícula {d.Matricula}" : "") · @d.EmBranco em branco</div>
         </div>
         <NomeAluno Resultado="d" Turma="Dados.Turma" AoMudar="NomeMudou" PodeLer="PodeLerNome(d)" AoLer="LerNomeDaProva" Pedido="_pedidosNome.Contains(d.Id)" />
         <div class="chips">
-            @for (int i = 0; i < d.Total; i++)
+            @for (int i = 0; i < d.Total && i < d.Gabarito.Length; i++)
             {
                 var marcada = i < d.Marcadas.Length ? d.Marcadas[i] : '-';
                 var correta = d.Gabarito[i];
                 <span class="chip @(marcada == correta ? "ok" : "er")">
-                    @(i + 1) @(marcada == '*' ? "2+" : marcada.ToString()) @(marcada == correta ? "✓" : "✗")
+                    @d.Rotulo(i) @(marcada == '*' ? "2+" : marcada.ToString()) @(marcada == correta ? "✓" : "✗")
                     @if (marcada != correta)
                     {
                         <small> gab. @correta</small>
@@ -507,28 +515,14 @@
         else
         {
             _pendente = (a, recorte);
-            _atual = new Atual(Previa(a, recorte), repetido, quadro);
+            _atual = new Atual(ResultadoSalvo.De(a, recorte), repetido, quadro);
         }
         _tela = Tela.Resultado;
         StateHasChanged();
     }
 
+    /// <summary>Folha repetida, mostrada sem guardar até o professor decidir.</summary>
     (Analise A, string Recorte)? _pendente;
-
-    /// <summary>Resultado mostrado sem guardar (folha repetida), até o professor decidir.</summary>
-    static ResultadoSalvo Previa(Analise a, string recorte) => new()
-    {
-        IdProva = a.Leitura!.IdProva,
-        Matricula = a.Leitura.Matricula ?? "",
-        Acertos = a.Correcao!.Acertos,
-        Total = a.Correcao.Total,
-        EmBranco = a.Correcao.EmBranco,
-        Anuladas = a.Correcao.Anuladas,
-        Nota = Math.Round(a.Correcao.Nota10, 2),
-        Marcadas = CorrecaoAoVivo.Assinatura(a.Leitura).Split('|')[2],
-        Gabarito = a.Gabarito!.Letras,
-        RecorteNome = recorte,
-    };
 
     async Task SalvarRepetida()
     {
@@ -724,7 +718,7 @@
                     var recorte = await JS.InvokeAsync<string>("nc.jpeg", nome.Pixels, nome.Largura, nome.Altura, 0.75);
                     var salvo = await Dados.AdicionarAsync(a, recorte);
                     GuardarEscrita(salvo, RecorteEscrita(imagem, a));
-                    f.Situacao = $"nota {salvo.Nota:0.0} ({salvo.Acertos}/{salvo.Total})" + (salvo.Nome.Length > 0 ? $" · {salvo.Nome}" : "");
+                    f.Situacao = $"nota {salvo.NotaTexto}{(salvo.UsaValores ? $" de {salvo.NotaMaxima:0.##}" : "")} ({salvo.Acertos}/{salvo.Total})" + (salvo.Nome.Length > 0 ? $" · {salvo.Nome}" : "");
                     f.Classe = "ok";
                     f.Resultado = salvo;
                 }

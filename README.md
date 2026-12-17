@@ -41,6 +41,24 @@ dotnet publish src/NotaCerta.App -c Release -r win-x64 --self-contained -p:Publi
   automático, espaçamento, linha entre questões e questões em quadros. O quadro GABARITO não muda.
   "Pré-visualizar" abre uma versão de exemplo com marca d'água.
 - **Imagem na questão:** de arquivo ou colada (Ctrl+Shift+V), com largura ajustável; fica sob o enunciado.
+- **Imagens nas alternativas:** botão 🖼 ao lado de cada uma (arquivo ou colada), com ou sem texto junto, em
+  tamanho pequeno, médio ou grande.
+- **Negrito, itálico, sublinhado, subscrito e sobrescrito** no enunciado, nas alternativas e nos itens: selecione
+  o trecho e use os botões N, I, S, x₂ e x² (ou Ctrl+B, Ctrl+I, Ctrl+U). O campo mostra a marcação
+  (`H<sub>2</sub>O`) e a prévia "Como fica na prova" aparece logo abaixo.
+- **Equações** (botão "√x Equação…" ou Ctrl+E): montadas por botões ou digitadas em LaTeX, com prévia na hora.
+  Com o cursor sobre uma equação, o botão a abre para editar. No texto ficam como `<eq>\frac{1}{2}</eq>`.
+- **Verdadeiro ou falso:** até 10 itens por questão, cada um com a sua linha V/F no quadro do gabarito ("5a",
+  "5b"…), lida pela câmera como as outras. Cada item vale uma parte igual da questão.
+- **Valor das questões (opcional):** pontos de cada questão, impressos ao lado dela e somados no cabeçalho;
+  "Dividir … por igual" reparte um total. A correção dá a nota em pontos e avisa quanto valem as discursivas,
+  que o professor soma à mão. Sem valores, a nota continua de 0 a 10.
+- **O que embaralhar:** questões, alternativas (e itens de V/F), os dois ou nada.
+- **Gabarito para os alunos** (botão "Gabarito para os alunos…"): depois da prova, o professor escolhe a prova
+  gerada, digita a senha e entrega o gabarito por link, página `.html` ou PDF; o aluno digita o código impresso
+  na prova dele. Não há servidor: no link, as respostas vão no trecho depois do `#`, que o navegador não envia
+  ao site. Quem recebe pode ver o gabarito de todas as versões. O app guarda só os QR Codes cifrados das provas
+  geradas (`geradas.json`); provas geradas antes desta função não aparecem na lista.
 - **Banco de questões** (`banco.json`, separado da prova): cada questão tem disciplina e conteúdo. A janela
   "Banco de questões" filtra por disciplina, conteúdo e tipo, pesquisa em todo o banco sem diferenciar
   acentos (aspas para frase exata), classifica e exclui em lote, adiciona as marcadas à prova, guarda as
@@ -52,8 +70,8 @@ dotnet publish src/NotaCerta.App -c Release -r win-x64 --self-contained -p:Publi
 - **Montar prova com o banco** (na janela do banco): uma linha por disciplina/conteúdo com quantas questões
   há; você escolhe quantas quer de cada uma (ou "Todas"), filtra por tipo, e o NotaCerta sorteia sem
   repetir, substituindo a prova atual ou acrescentando a ela. Pode evitar as questões que já estão na prova.
-- **Questões objetivas e abertas.** As abertas vão para o fim da prova, com o número de linhas escolhido, e
-  não entram no gabarito de bolinhas (são corrigidas à mão; a nota automática cobre só as objetivas).
+- **Questões objetivas, de verdadeiro ou falso e abertas.** As abertas vão para o fim da prova, com o número de linhas escolhido, e
+  não entram no gabarito de bolinhas (são corrigidas à mão; a nota automática cobre só as outras).
 - **Gabarito para leitura óptica:** quatro quadrados pretos nos cantos com a linha do nome, as bolinhas em
   colunas de até 30 questões (até 90 com 5 alternativas; 60 com matrícula de 7–8 dígitos) e, se escolhido,
   a matrícula em bolinhas. O QR Code fica fora dos quadrados, à esquerda, com "GABARITO" e a instrução
@@ -180,7 +198,8 @@ O QR guarda só algarismos: um número que, em bytes, é versão, ID, layout (qu
 dígitos de matrícula), uma etiqueta de 8 bytes e as respostas empacotadas e cifradas. A cifra é uma
 construção SIV com HMAC-SHA256 e chaves de PBKDF2-SHA256 (150 mil iterações, ID como sal). O layout fica
 visível para a leitura das bolinhas, mas é autenticado. Senha errada ou código alterado são recusados.
-A senha nunca é salva. Códigos antigos (`NC3:…`, AES-256-GCM) continuam sendo lidos.
+A senha nunca é salva. Provas com verdadeiro ou falso ou com valores usam um código um pouco maior (NC5), que versões
+antigas do app recusam; as demais continuam no formato anterior (NC4). Códigos antigos (`NC3:…`, AES-256-GCM) continuam sendo lidos.
 
 ## Limitações
 

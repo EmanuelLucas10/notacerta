@@ -375,13 +375,16 @@ function mostrarResultado(r) {
   corrigidas++;
   $("contador").textContent = corrigidas + (corrigidas === 1 ? " corrigida" : " corrigidas");
   navigator.vibrate?.(120);
-  const nota = (r.nota ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  $("rNota").textContent = nota;
+  // notaMaxima só vem quando a prova tem valor por questão.
+  const casas = r.notaMaxima != null ? 2 : 1;
+  $("rNota").textContent = (r.nota ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: casas });
   const nome = $("rNome");
   nome.textContent = r.nome ? r.nome + (r.nomeSeguro ? "" : " (confira)") : "";
   nome.classList.toggle("oculto", !r.nome);
   nome.classList.toggle("duvida", !!r.nome && !r.nomeSeguro);
-  $("rAcertos").textContent = r.acertos + " de " + r.total + " acertos";
+  $("rAcertos").textContent = r.acertos + " de " + r.total + " acertos" +
+    (r.notaMaxima != null ? " · prova de " + r.notaMaxima.toLocaleString("pt-BR") + " pontos" : "") +
+    (r.valorAbertas > 0 ? " + " + r.valorAbertas.toLocaleString("pt-BR") + " das discursivas" : "");
   $("rDet").textContent = "Prova " + r.idProva + (r.matricula ? " · matrícula " + r.matricula : "") +
     " · " + r.emBranco + " em branco" + (r.anuladas ? " · " + r.anuladas + " anulada(s)" : "");
   const av = $("rAvisos");

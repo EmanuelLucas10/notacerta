@@ -1,0 +1,42 @@
+<Window x:Class="NotaCerta.LiberarGabaritoWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Gabarito para os alunos — NotaCerta" Width="620" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource CorFundo}" Foreground="{DynamicResource CorTexto}"
+        FontFamily="Segoe UI" FontSize="13.5">
+    <StackPanel Margin="20">
+        <TextBlock Text="Gabarito para os alunos" FontSize="18" FontWeight="SemiBold"/>
+        <TextBlock Style="{StaticResource Dica}" Margin="0,6,0,0" TextWrapping="Wrap"
+                   Text="Depois da prova, mande o gabarito para a turma: cada aluno digita o código impresso na prova dele e vê as respostas. Quem receber consegue ver o gabarito de todas as versões, então só libere quando ninguém mais for fazer essa prova."/>
+
+        <TextBlock Text="Prova" Style="{StaticResource Rotulo}"/>
+        <ListBox x:Name="LstProvas" Height="170" SelectionChanged="LstProvas_SelectionChanged"/>
+        <TextBlock x:Name="TxtVazio" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,8,0,0"
+                   Text="Nenhuma prova gerada ainda. As provas aparecem aqui quando você usa “Gerar PDF das provas” a partir da versão 3.3.0 do NotaCerta."/>
+
+        <TextBlock Text="Senha usada ao gerar essa prova" Style="{StaticResource Rotulo}"/>
+        <DockPanel>
+            <Button x:Name="BtnAbrir" DockPanel.Dock="Right" Content="Abrir gabarito" Click="BtnAbrir_Click" Margin="8,0,0,0" IsDefault="True"/>
+            <PasswordBox x:Name="PwdSenha"/>
+        </DockPanel>
+
+        <StackPanel x:Name="PainelSaida" Margin="0,16,0,0" IsEnabled="False">
+            <UniformGrid Columns="3">
+                <Button Content="🔗 Copiar link" Click="BtnLink_Click" Margin="0,0,4,0"
+                        ToolTip="Abre no celular do aluno. As respostas vão dentro do próprio link; nada fica guardado na internet."/>
+                <Button Content="🌐 Salvar página…" Click="BtnHtml_Click" Margin="4,0"
+                        ToolTip="Um arquivo .html para enviar à turma; abre no navegador, mesmo sem internet."/>
+                <Button Content="📄 Salvar PDF…" Click="BtnPdf_Click" Margin="4,0,0,0"
+                        ToolTip="O gabarito de todas as versões, para imprimir ou enviar."/>
+            </UniformGrid>
+        </StackPanel>
+        <TextBlock x:Name="TxtStatus" TextWrapping="Wrap" Margin="0,12,0,0" MinHeight="38"/>
+
+        <DockPanel Margin="0,6,0,0" LastChildFill="False">
+            <Button x:Name="BtnRemover" Content="Tirar da lista" Click="BtnRemover_Click" IsEnabled="False"
+                    ToolTip="Esquece esta geração. As provas impressas continuam podendo ser corrigidas."/>
+            <Button DockPanel.Dock="Right" Content="Fechar" IsCancel="True" MinWidth="100"/>
+        </DockPanel>
+    </StackPanel>
+</Window>

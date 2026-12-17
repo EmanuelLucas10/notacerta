@@ -1,14 +1,33 @@
 namespace NotaCerta.Core;
 
-public enum TipoQuestao { Objetiva, Aberta }
+public enum TipoQuestao { Objetiva, Aberta, VerdadeiroFalso }
 
-/// <summary>Uma questão: objetiva (até 5 alternativas, A–E) ou aberta (espaço com linhas para a resposta).</summary>
+/// <summary>Altura das imagens das alternativas no papel.</summary>
+public enum TamanhoImagens { Pequena, Media, Grande }
+
+/// <summary>Uma afirmação de uma questão de verdadeiro ou falso.</summary>
+public sealed class ItemVF
+{
+    public string Texto { get; set; } = "";
+
+    /// <summary>Gabarito do item; nulo enquanto o professor não escolheu.</summary>
+    public bool? Verdadeiro { get; set; }
+
+    public ItemVF Clonar() => new() { Texto = Texto, Verdadeiro = Verdadeiro };
+}
+
+/// <summary>
+/// Uma questão: objetiva (até 5 alternativas, A–E), de verdadeiro ou falso (vários itens, cada um com V e F
+/// no gabarito) ou aberta (espaço com linhas para a resposta). Os textos aceitam a marcação de <c>TextoRico</c>.
+/// </summary>
 public sealed class Questao
 {
     public const int MaxAlternativas = 5;
     public const int MaxLinhas = 40;
     public const int MaxBytesImagem = 6 * 1024 * 1024;
     public const int MinLarguraImagem = 20, MaxLarguraImagem = 100;
+    public const int MaxItens = 10;
+    public const double MaxValor = 100;
 
     /// <summary>Identifica a questão no banco; cópias na prova guardam o mesmo Id para atualizar o banco.</summary>
     public string Id { get; set; } = NovoId();
@@ -37,7 +56,25 @@ public sealed class Questao
     /// <summary>Largura da imagem em % da coluna de texto (20 a 100).</summary>
     public int LarguraImagem { get; set; } = 60;
 
+    /// <summary>Imagem opcional de cada alternativa (sempre 5 posições), no lugar do texto ou abaixo dele.</summary>
+    public byte[]?[] ImagensAlternativas { get; set; } = new byte[]?[MaxAlternativas];
+
+    public TamanhoImagens TamanhoImagensAlternativas { get; set; } = TamanhoImagens.Media;
+
+    /// <summary>Afirmações de uma questão de verdadeiro ou falso.</summary>
+    public List<ItemVF> Itens { get; set; } = [];
+
+    /// <summary>Pontos da questão, usados quando <see cref="DadosProva.UsarValores"/> está ligado.</summary>
+    public double Valor { get; set; } = 1;
+
+    [System.Text.Json.Serialization.JsonIgnore] public bool VerdadeiroFalso => Tipo == TipoQuestao.VerdadeiroFalso;
+    [System.Text.Json.Serialization.JsonIgnore] public bool Aberta => Tipo == TipoQuestao.Aberta;
+    [System.Text.Json.Serialization.JsonIgnore] public bool TemImagemNasAlternativas => ImagensAlternativas.Any(i => i is not null);
+
     public bool Objetiva => Tipo == TipoQuestao.Objetiva;
+
+    /// <summary>Em equação, maiúscula e minúscula são letras diferentes (V e v).</summary>
+    bool TemEquacao => Alternativas.Any(a => a.Contains("<eq>", StringComparison.Ordinal));
 
     public static string NovoId() => Guid.NewGuid().ToString("N");
 
@@ -57,6 +94,10 @@ public sealed class Questao
         Alternativas = (string[])Alternativas.Clone(),
         Correta = Correta,
         LinhasResposta = LinhasResposta,
+        ImagensAlternativas = (byte[]?[])ImagensAlternativas.Clone(),
+        TamanhoImagensAlternativas = TamanhoImagensAlternativas,
+        Itens = Itens.Select(i => i.Clonar()).ToList(),
+        Valor = Valor,
     };
 
     /// <summary>Cópia que vira uma questão nova (ex.: “Duplicar”).</summary>
@@ -75,8 +116,18 @@ public sealed class Questao
         if (string.IsNullOrWhiteSpace(Id)) Id = NovoId();
         Disciplina = (Disciplina ?? "").Trim();
         Conteudo = (Conteudo ?? "").Trim();
-        if (Imagem is { Length: 0 } || Imagem?.Length > MaxBytesImagem || (Imagem is not null && DimensoesImagem.Ler(Imagem) is null))
-            Imagem = null;
+        Imagem = ImagemValida(Imagem);
+        var imagens = new byte[]?[MaxAlternativas];
+        if (ImagensAlternativas is not null)
+            for (int i = 0; i < Math.Min(imagens.Length, ImagensAlternativas.Length); i++)
+                imagens[i] = ImagemValida(ImagensAlternativas[i]);
+        ImagensAlternativas = imagens;
+        if (!Enum.IsDefined(TamanhoImagensAlternativas)) TamanhoImagensAlternativas = TamanhoImagens.Media;
+        Itens ??= [];
+        Itens.RemoveAll(i => i is null);
+        if (Itens.Count > MaxItens) Itens.RemoveRange(MaxItens, Itens.Count - MaxItens);
+        foreach (var i in Itens) i.Texto ??= "";
+        Valor = ValorValido(Valor) ? Math.Round(Valor, 2) : 1;
         LarguraImagem = Math.Clamp(LarguraImagem, MinLarguraImagem, MaxLarguraImagem);
         var alts = NovasAlternativas();
         if (Alternativas is not null)
@@ -88,21 +139,36 @@ public sealed class Questao
         if (!Enum.IsDefined(Tipo)) Tipo = TipoQuestao.Objetiva;
     }
 
+    static byte[]? ImagemValida(byte[]? imagem) =>
+        imagem is null or { Length: 0 } || imagem.Length > MaxBytesImagem || DimensoesImagem.Ler(imagem) is null ? null : imagem;
+
+    public static bool ValorValido(double valor) => valor >= 0.01 && valor <= MaxValor;
+
     /// <summary>Problemas que impedem a questão de entrar numa prova com <paramref name="numAlternativas"/> alternativas.</summary>
     public List<string> Validar(int numAlternativas)
     {
         var erros = new List<string>();
         if (string.IsNullOrWhiteSpace(Enunciado)) erros.Add("o enunciado está vazio");
+        if (VerdadeiroFalso)
+        {
+            if (Itens.Count == 0) erros.Add("faltam os itens de verdadeiro ou falso");
+            for (int i = 0; i < Itens.Count; i++)
+            {
+                if (string.IsNullOrWhiteSpace(Itens[i].Texto)) erros.Add($"o item {Letras.DeItem(i)} está vazio");
+                if (Itens[i].Verdadeiro is null) erros.Add($"marque V ou F no item {Letras.DeItem(i)}");
+            }
+            return erros;
+        }
         if (!Objetiva) return erros;
 
         for (int i = 0; i < numAlternativas; i++)
-            if (string.IsNullOrWhiteSpace(Alternativas[i]))
+            if (string.IsNullOrWhiteSpace(Alternativas[i]) && ImagensAlternativas[i] is null)
                 erros.Add($"a alternativa {Letras.De(i)} está vazia");
 
         var repetidas = Alternativas.Take(numAlternativas)
             .Select((texto, i) => (texto: texto.Trim(), i))
-            .Where(a => a.texto.Length > 0)
-            .GroupBy(a => a.texto, StringComparer.OrdinalIgnoreCase)
+            .Where(a => a.texto.Length > 0 && ImagensAlternativas[a.i] is null)
+            .GroupBy(a => a.texto, TemEquacao ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase)
             .Where(g => g.Count() > 1);
         foreach (var g in repetidas)
             erros.Add("alternativas repetidas: " + string.Join(" e ", g.Select(a => Letras.De(a.i))));
@@ -133,6 +199,15 @@ public sealed class DadosProva
     /// <summary>Dígitos da matrícula em bolinhas no gabarito; 0 desliga.</summary>
     public int DigitosMatricula { get; set; }
 
+    /// <summary>Cada versão com as questões em outra ordem (dentro de objetivas, verdadeiro ou falso e abertas).</summary>
+    public bool EmbaralharQuestoes { get; set; } = true;
+
+    /// <summary>Cada versão com as alternativas (e os itens de verdadeiro ou falso) em outra ordem.</summary>
+    public bool EmbaralharAlternativas { get; set; } = true;
+
+    /// <summary>Cada questão vale os pontos dela, impressos na prova. Desligado: todas valem igual e a nota vai de 0 a 10.</summary>
+    public bool UsarValores { get; set; }
+
     /// <summary>Imagem opcional (PNG ou JPEG) com o símbolo da instituição.</summary>
     public byte[]? Logo { get; set; }
 
@@ -147,7 +222,14 @@ public sealed class DadosProva
     public List<Questao> Questoes { get; set; } = [];
 
     public IEnumerable<Questao> Objetivas => Questoes.Where(q => q.Objetiva);
-    public IEnumerable<Questao> Abertas => Questoes.Where(q => !q.Objetiva);
+    [System.Text.Json.Serialization.JsonIgnore] public IEnumerable<Questao> VerdadeiroFalso => Questoes.Where(q => q.VerdadeiroFalso);
+    public IEnumerable<Questao> Abertas => Questoes.Where(q => q.Aberta);
+
+    /// <summary>Soma dos valores de todas as questões.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public double ValorTotal => Math.Round(Questoes.Sum(q => q.Valor), 2);
+
+    /// <summary>Alternativas desenhadas no gabarito: só com verdadeiro ou falso, bastam as duas colunas V e F.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public int AlternativasNoGabarito => Objetivas.Any() ? NumAlternativas : MinAlternativas;
 
     public DadosProva Clonar() => new()
     {
@@ -156,6 +238,9 @@ public sealed class DadosProva
         Versoes = Versoes,
         NumAlternativas = NumAlternativas,
         DigitosMatricula = DigitosMatricula,
+        EmbaralharQuestoes = EmbaralharQuestoes,
+        EmbaralharAlternativas = EmbaralharAlternativas,
+        UsarValores = UsarValores,
         Logo = Logo,
         CabecalhoAnexo = CabecalhoAnexo,
         UsarCabecalhoAnexo = UsarCabecalhoAnexo,
@@ -194,14 +279,18 @@ public sealed class DadosProva
             erros.Add($"A matrícula pode ter de 0 a {MaxDigitosMatricula} dígitos.");
         if (Questoes.Count == 0) erros.Add("Cadastre ao menos uma questão.");
 
-        var maxObjetivas = LayoutGabarito.MaxQuestoes(NumAlternativas, DigitosMatricula);
+        var maxLinhas = LayoutGabarito.MaxQuestoes(AlternativasNoGabarito, DigitosMatricula);
         var objetivas = Objetivas.Count();
-        if (objetivas > maxObjetivas)
-            erros.Add($"O gabarito comporta até {maxObjetivas} questões objetivas; há {objetivas}.");
+        var itens = VerdadeiroFalso.Sum(q => q.Itens.Count);
+        if (objetivas + itens > maxLinhas)
+            erros.Add(itens == 0
+                ? $"O gabarito comporta até {maxLinhas} questões objetivas; há {objetivas}."
+                : $"O gabarito comporta até {maxLinhas} linhas; há {objetivas + itens} ({objetivas} objetivas e {itens} itens de verdadeiro ou falso).");
 
         for (int i = 0; i < Questoes.Count; i++)
         {
             var problemas = Questoes[i].Validar(NumAlternativas);
+            if (UsarValores && !Questao.ValorValido(Questoes[i].Valor)) problemas.Add("o valor precisa ficar entre 0,01 e 100 pontos");
             if (problemas.Count > 0) erros.Add($"Questão {i + 1}: {string.Join("; ", problemas)}.");
         }
         return erros;
@@ -217,18 +306,34 @@ public sealed record QuestaoEmbaralhada(
     int Correta,
     int LinhasResposta = 0,
     byte[]? Imagem = null,
-    int LarguraImagem = 60);
+    int LarguraImagem = 60)
+{
+    /// <summary>Imagem de cada alternativa, na mesma ordem delas (vazio quando nenhuma tem).</summary>
+    public IReadOnlyList<byte[]?> ImagensAlternativas { get; init; } = [];
+    public TamanhoImagens TamanhoImagensAlternativas { get; init; } = TamanhoImagens.Media;
+
+    /// <summary>Itens de verdadeiro ou falso, já na ordem desta versão.</summary>
+    public IReadOnlyList<ItemVF> Itens { get; init; } = [];
+
+    public double Valor { get; init; } = 1;
+}
 
 /// <summary>Uma versão da prova. <see cref="CodigoQr"/> é nulo quando não há questões objetivas.</summary>
 public sealed record VersaoProva(string Id, IReadOnlyList<QuestaoEmbaralhada> Questoes, string? CodigoQr, InfoLayout? Layout)
 {
+    /// <summary>Uma resposta por linha do gabarito: a alternativa das objetivas e, nos itens de V ou F, 0 = V e 1 = F.</summary>
     public IReadOnlyList<int> Gabarito =>
-        Questoes.Where(q => q.Tipo == TipoQuestao.Objetiva).Select(q => q.Correta).ToArray();
+        Questoes.Where(q => q.Tipo == TipoQuestao.Objetiva).Select(q => q.Correta)
+            .Concat(Questoes.Where(q => q.Tipo == TipoQuestao.VerdadeiroFalso).SelectMany(q => q.Itens).Select(i => i.Verdadeiro == true ? 0 : 1))
+            .ToArray();
 }
 
 public static class Letras
 {
     public static char De(int indice) => (char)('A' + indice);
+
+    /// <summary>Item de uma questão de verdadeiro ou falso: a, b, c…</summary>
+    public static char DeItem(int indice) => (char)('a' + indice);
 
     public static int? Indice(char letra)
     {

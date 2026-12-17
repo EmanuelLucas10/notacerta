@@ -29,7 +29,7 @@ public partial class BancoQuestoesWindow : Window
             }
         }
 
-        public string Titulo => (Questao.Imagem is null ? "" : "🖼 ") + Questao.Enunciado.ReplaceLineEndings(" ").Trim();
+        public string Titulo => (Questao.Imagem is null && !Questao.TemImagemNasAlternativas ? "" : "🖼 ") + TextoRico.Simples(Questao.Enunciado).ReplaceLineEndings(" ").Trim();
 
         public string Detalhe
         {
@@ -40,7 +40,7 @@ public partial class BancoQuestoesWindow : Window
                     Questao.Disciplina.Length > 0 ? Questao.Disciplina : BancoQuestoes.SemClassificacao,
                 };
                 if (Questao.Conteudo.Length > 0) partes.Add(Questao.Conteudo);
-                partes.Add(Questao.Objetiva ? $"objetiva ({Letras.De(Math.Max(0, Questao.Correta))})" : "aberta");
+                partes.Add(Questao.Objetiva ? $"objetiva ({Letras.De(Math.Max(0, Questao.Correta))})" : Questao.VerdadeiroFalso ? $"verdadeiro ou falso ({Questao.Itens.Count} itens)" : "aberta");
                 if (naProva) partes.Add("✓ já está na prova");
                 return string.Join("  ·  ", partes);
             }
@@ -137,7 +137,7 @@ public partial class BancoQuestoesWindow : Window
     void AtualizarResultados()
     {
         TxtDicaPesquisa.Visibility = TxtPesquisa.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        TipoQuestao? tipo = CmbTipo.SelectedIndex switch { 1 => TipoQuestao.Objetiva, 2 => TipoQuestao.Aberta, _ => null };
+        TipoQuestao? tipo = CmbTipo.SelectedIndex switch { 1 => TipoQuestao.Objetiva, 2 => TipoQuestao.Aberta, 3 => TipoQuestao.VerdadeiroFalso, _ => null };
         var naProva = _prova.Select(q => q.Id).ToHashSet();
         var achadas = _banco.Pesquisar(TxtPesquisa.Text, DisciplinaFiltro, ConteudoFiltro, tipo);
 
@@ -199,10 +199,20 @@ public partial class BancoQuestoesWindow : Window
         }
         var q = item.Questao;
         TxtDetalheOrigem.Text = item.Detalhe + (q.AlteradaEm is { } quando ? $"  ·  salva em {quando:dd/MM/yyyy}" : "");
-        TxtDetalheEnunciado.Text = q.Enunciado;
+        TextoRicoWpf.Mostrar(TxtDetalheEnunciado, q.Enunciado);
         MolduraImagem.Visibility = q.Imagem is null ? Visibility.Collapsed : Visibility.Visible;
         ImgDetalhe.Source = q.Imagem is null ? null : Imagens.DeBytes(q.Imagem);
 
+        if (q.VerdadeiroFalso)
+        {
+            for (int i = 0; i < q.Itens.Count; i++)
+            {
+                var t = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 2) };
+                TextoRicoWpf.Mostrar(t, q.Itens[i].Texto, $"{Letras.DeItem(i)}) [{(q.Itens[i].Verdadeiro switch { true => "V", false => "F", _ => "?" })}] ");
+                PainelAlternativas.Children.Add(t);
+            }
+            return;
+        }
         if (!q.Objetiva)
         {
             PainelAlternativas.Children.Add(new TextBlock
@@ -214,18 +224,25 @@ public partial class BancoQuestoesWindow : Window
         }
         for (int i = 0; i < Questao.MaxAlternativas; i++)
         {
-            if (string.IsNullOrWhiteSpace(q.Alternativas[i])) continue;
+            var figura = q.ImagensAlternativas[i];
+            if (string.IsNullOrWhiteSpace(q.Alternativas[i]) && figura is null) continue;
             var certa = i == q.Correta;
             var t = new TextBlock
             {
-                Text = $"{Letras.De(i)}) {q.Alternativas[i]}" + (certa ? "   ✓" : ""),
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 2, 0, 2),
                 FontWeight = certa ? FontWeights.SemiBold : FontWeights.Normal,
             };
+            TextoRicoWpf.Mostrar(t, q.Alternativas[i] + (certa ? "   ✓" : ""), $"{Letras.De(i)}) ");
             if (certa) t.SetResourceReference(TextBlock.ForegroundProperty, "CorSucesso");
             if (i >= _numAlternativas) t.Opacity = 0.5; // não entra numa prova com menos alternativas
             PainelAlternativas.Children.Add(t);
+            if (figura is not null)
+                PainelAlternativas.Children.Add(new Image
+                {
+                    Source = Imagens.DeBytes(figura), MaxHeight = 90, HorizontalAlignment = HorizontalAlignment.Left,
+                    Margin = new Thickness(20, 0, 0, 4), Opacity = t.Opacity,
+                });
         }
         var problemas = q.Validar(_numAlternativas);
         if (problemas.Count > 0)

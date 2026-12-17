@@ -26,6 +26,7 @@
                 <ComboBoxItem Content="Todos os tipos" IsSelected="True"/>
                 <ComboBoxItem Content="Só objetivas"/>
                 <ComboBoxItem Content="Só abertas"/>
+                <ComboBoxItem Content="Só verdadeiro ou falso"/>
             </ComboBox>
             <Grid>
                 <TextBox x:Name="TxtPesquisa" FontSize="15" Padding="30,6,6,6" TextChanged="Filtro_Changed"/>

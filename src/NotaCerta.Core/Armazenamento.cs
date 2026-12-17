@@ -76,6 +76,40 @@ public static class Armazenamento
 
     public static void SalvarBanco(BancoQuestoes banco, string? caminho = null) => GravarJson(banco, caminho ?? CaminhoBanco);
 
+    /// <summary>Provas geradas neste computador: só os códigos dos QR, que sem a senha não revelam nada.</summary>
+    public static string CaminhoGeradas { get; } = Path.Combine(Pasta, "geradas.json");
+
+    public const int MaxGeradas = 300;
+
+    public static List<ProvaGerada> CarregarGeradas(string? caminho = null)
+    {
+        caminho ??= CaminhoGeradas;
+        if (!File.Exists(caminho)) return [];
+        try
+        {
+            return (JsonSerializer.Deserialize<List<ProvaGerada>>(File.ReadAllText(caminho), Opcoes) ?? [])
+                .Where(p => p is { Codigos.Count: > 0 }).ToList();
+        }
+        catch (JsonException)
+        {
+            File.Copy(caminho, Path.ChangeExtension(caminho, $".corrompido-{DateTime.Now:yyyyMMdd-HHmmss}.json"), overwrite: true);
+            return [];
+        }
+    }
+
+    public static void SalvarGeradas(List<ProvaGerada> geradas, string? caminho = null) => GravarJson(geradas, caminho ?? CaminhoGeradas);
+
+    /// <summary>Anota as versões recém-geradas, para o professor liberar o gabarito depois.</summary>
+    public static void RegistrarGerada(string titulo, IReadOnlyList<VersaoProva> versoes, string? caminho = null)
+    {
+        var codigos = versoes.Select(v => v.CodigoQr).OfType<string>().ToList();
+        if (codigos.Count == 0) return;
+        var lista = CarregarGeradas(caminho);
+        lista.Insert(0, new ProvaGerada { Titulo = titulo.Trim(), Quando = DateTime.Now, Codigos = codigos });
+        if (lista.Count > MaxGeradas) lista.RemoveRange(MaxGeradas, lista.Count - MaxGeradas);
+        SalvarGeradas(lista, caminho);
+    }
+
     /// <summary>
     /// Copia os dados da prova e o banco para "copias\reinicio-AAAAMMDD-HHMMSS" antes de reiniciar.
     /// Devolve a pasta da cópia, ou null se ainda não havia nada salvo.

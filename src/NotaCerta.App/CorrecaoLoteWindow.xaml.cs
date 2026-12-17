@@ -97,14 +97,10 @@ public sealed class ResultadoProva : INotifyPropertyChanged
     }
 
     public string AcertosTexto => Resultado is null ? "" : $"{Resultado.Acertos}/{Resultado.Total}";
-    public string NotaTexto => Resultado is null ? "" : Resultado.Nota10.ToString("0.0");
+    public string NotaTexto => Resultado is null ? "" : Resultado.UsaValores
+        ? $"{Resultado.Nota:0.##}/{Resultado.NotaMaxima:0.##}" : Resultado.Nota.ToString("0.0");
 
-    public string Respostas => Leitura is null ? "" : new string(Leitura.Marcacoes.Select(m => m.Situacao switch
-    {
-        SituacaoMarcacao.Marcada => Letras.De(m.Alternativa!.Value),
-        SituacaoMarcacao.Multipla => '*',
-        _ => '-',
-    }).ToArray());
+    public string Respostas => Leitura?.RespostasLidas ?? "";
 
     public event PropertyChangedEventHandler? PropertyChanged;
     void Avisar([CallerMemberName] string? p = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(p));
@@ -222,10 +218,9 @@ public partial class CorrecaoLoteWindow : Window
             avisos.Insert(0, $"Uma prova com o mesmo ID ({r.IdProva}) e a mesma matrícula já tinha sido lida.");
         return new RespostaQuadro(estado, a.Mensagem, cantos,
             Id: r.Id, IdProva: r.IdProva, Matricula: r.Matricula,
-            Acertos: c.Acertos, Total: c.Total, Nota: Math.Round(c.Nota10, 2), EmBranco: c.EmBranco, Anuladas: c.Anuladas,
-            Itens: c.Itens.Select(i => new ItemResposta(i.Numero,
-                i.Anulada ? "várias" : i.Marcada is int m ? Letras.De(m).ToString() : "–",
-                Letras.De(i.Correta).ToString(), i.Acertou)).ToList(),
+            Acertos: c.Acertos, Total: c.Total, Nota: Math.Round(c.Nota, 2), NotaMaxima: c.UsaValores ? c.NotaMaxima : null, ValorAbertas: c.ValorAbertas, EmBranco: c.EmBranco, Anuladas: c.Anuladas,
+            Itens: c.Itens.Select(i => new ItemResposta(i.Rotulo,
+                i.Anulada ? "várias" : i.LetraMarcada?.ToString() ?? "–", i.LetraCorreta.ToString(), i.Acertou)).ToList(),
             Avisos: avisos, Imagem: imagem,
             Nome: nome.IsCompleted && r.Nome.Length > 0 ? r.Nome : null, NomeSeguro: r.NomeSeguro);
     }
@@ -302,7 +297,7 @@ public partial class CorrecaoLoteWindow : Window
                 lock (_gabaritos) _gabaritos[(leitura.CodigoQr, senha)] = gabarito;
             }
 
-            var correcao = Corretor.Corrigir(gabarito.Respostas, leitura.Alternativas, leitura.Anuladas);
+            var correcao = Corretor.Corrigir(gabarito, leitura);
             return Montar(ordem, caminho, foto, leitura, gabarito, correcao, null);
         }
         catch (LeituraFolhaException ex)
@@ -321,7 +316,7 @@ public partial class CorrecaoLoteWindow : Window
     {
         var nome = LeitorFolha.Retificar(foto, leitura.LayoutParaImagem, leitura.Layout.AreaNome, 2.5);
         var avisos = new List<string>();
-        if (correcao.Anuladas > 0) avisos.Add($"{correcao.Anuladas} questão(ões) com mais de uma marca");
+        if (correcao.Anuladas > 0) avisos.Add($"{correcao.Anuladas} linha(s) com mais de uma marca");
         if (leitura.Layout.Info.Digitos > 0 && leitura.Matricula is null) avisos.Add("matrícula não preenchida");
         else if (leitura.Matricula?.Contains('?') == true) avisos.Add("matrícula incompleta");
 
@@ -498,7 +493,7 @@ public partial class CorrecaoLoteWindow : Window
         BtnExportar.IsEnabled = ok.Count > 0;
         TxtResumo.Text = _resultados.Count == 0
             ? "Nenhuma prova lida ainda."
-            : $"{ok.Count} prova(s) corrigida(s)" + (ok.Count > 0 ? $" · média {ok.Average(r => r.Resultado!.Nota10):0.0}" : "") +
+            : $"{ok.Count} prova(s) corrigida(s)" + (ok.Count > 0 ? $" · média {ok.Average(r => r.Resultado!.Nota):0.0}" : "") +
               (erros > 0 ? $" · {erros} foto(s) com problema" : "");
     }
 
@@ -525,13 +520,14 @@ public partial class CorrecaoLoteWindow : Window
             if (r.Nome.Length > 0) sb.AppendLine(r.Nome);
             if (r.NomeInfo.Length > 0) sb.AppendLine("(" + r.NomeInfo + ")");
             sb.AppendLine($"Prova {r.IdProva}" + (r.Matricula.Length > 0 ? $" · matrícula {r.Matricula}" : ""));
-            sb.AppendLine($"Acertos {r.Resultado.Acertos}/{r.Resultado.Total} · nota {r.Resultado.Nota10:0.00}");
+            sb.AppendLine($"Acertos {r.Resultado.Acertos}/{r.Resultado.Total} · nota {r.Resultado.Nota:0.##}" + (r.Resultado.UsaValores ? $" de {GeradorPdf.Pontos(r.Resultado.NotaMaxima)}" : ""));
+            if (r.Resultado.ValorAbertas > 0) sb.AppendLine($"Faltam as discursivas, que valem {GeradorPdf.Pontos(r.Resultado.ValorAbertas)}");
             sb.AppendLine($"Em branco {r.Resultado.EmBranco} · anuladas {r.Resultado.Anuladas}");
             sb.AppendLine();
             foreach (var item in r.Resultado.Itens)
             {
-                var marcada = item.Anulada ? "**" : item.Marcada is int m ? Letras.De(m).ToString() : "–";
-                sb.AppendLine($"{item.Numero,3}. {marcada,-2} gab. {Letras.De(item.Correta)}  {(item.Acertou ? "✓" : "✗")}");
+                var marcada = item.Anulada ? "**" : item.LetraMarcada?.ToString() ?? "–";
+                sb.AppendLine($"{item.Rotulo,3}. {marcada,-2} gab. {item.LetraCorreta}  {(item.Acertou ? "✓" : "✗")}");
             }
             sb.AppendLine().AppendLine("Verde: correta · vermelho: marcada errada · laranja: mais de uma marca.");
         }
@@ -551,14 +547,15 @@ public partial class CorrecaoLoteWindow : Window
 
         static string C(string s) => s.Contains(';') || s.Contains('"') ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
         var sb = new StringBuilder();
-        sb.AppendLine("Ordem;Nome;Matrícula;Prova;Acertos;Total;Nota;Em branco;Anuladas;Respostas lidas;Situação;Arquivo");
+        sb.AppendLine("Ordem;Nome;Matrícula;Prova;Acertos;Total;Nota;Em branco;Anuladas;Respostas lidas;Situação;Arquivo;Nota máxima;Discursivas a somar");
         foreach (var r in _resultados)
         {
             var c = r.Resultado;
             sb.AppendLine(string.Join(';', [
                 r.Ordem.ToString(), C(r.Nome), r.Matricula, r.IdProva,
-                c?.Acertos.ToString() ?? "", c?.Total.ToString() ?? "", c?.Nota10.ToString("0.00") ?? "",
+                c?.Acertos.ToString() ?? "", c?.Total.ToString() ?? "", c?.Nota.ToString("0.00") ?? "",
                 c?.EmBranco.ToString() ?? "", c?.Anuladas.ToString() ?? "", r.Respostas, C(r.Situacao), C(Path.GetFileName(r.Arquivo)),
+                c?.NotaMaxima.ToString("0.00") ?? "", c is { UsaValores: true } ? c.ValorAbertas.ToString("0.00") : "",
             ]));
         }
         try

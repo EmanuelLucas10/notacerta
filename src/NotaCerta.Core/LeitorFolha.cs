@@ -22,6 +22,14 @@ public sealed record LeituraFolha(
     Homografia LayoutParaImagem)
 {
     public IReadOnlyList<int?> Alternativas => Marcacoes.Select(m => m.Situacao == SituacaoMarcacao.Marcada ? m.Alternativa : null).ToArray();
+    /// <summary>Uma letra por linha do gabarito (A–E, ou V e F), "*" para mais de uma marca e "-" para em branco.</summary>
+    public string RespostasLidas => new(Marcacoes.Select((m, i) => m.Situacao switch
+    {
+        SituacaoMarcacao.Marcada => Layout.Info.Linha(i).Letra(m.Alternativa!.Value),
+        SituacaoMarcacao.Multipla => '*',
+        _ => '-',
+    }).ToArray());
+
     public IReadOnlyList<bool> Anuladas => Marcacoes.Select(m => m.Situacao == SituacaoMarcacao.Multipla).ToArray();
 }
 
@@ -82,11 +90,11 @@ public static class LeitorFolha
         if (papel - tinta < 40)
             throw new LeituraFolhaException("Contraste insuficiente. Tire a foto com mais luz e sem sombra sobre a folha.", EtapaLeitura.Contraste);
 
-        var marcacoes = new MarcacaoLida[info.Questoes];
-        for (int q = 0; q < info.Questoes; q++)
+        var marcacoes = new MarcacaoLida[info.Linhas];
+        for (int q = 0; q < info.Linhas; q++)
         {
-            var fills = new double[info.Alternativas];
-            for (int a = 0; a < info.Alternativas; a++)
+            var fills = new double[info.Linha(q).Bolhas];
+            for (int a = 0; a < fills.Length; a++)
                 fills[a] = Preenchimento(imagem, h, layout.Bolhas[q, a], papel, tinta);
             marcacoes[q] = Classificar(fills);
         }

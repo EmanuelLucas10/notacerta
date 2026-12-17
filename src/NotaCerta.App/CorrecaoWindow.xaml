@@ -35,7 +35,7 @@
                     <TextBox x:Name="TxtRespostas" FontFamily="Consolas"/>
                 </DockPanel>
                 <TextBlock Style="{StaticResource Dica}" Margin="0,4,0,0"
-                           Text="Uma letra por questão, na ordem (ex.: ACDBE AB-CE). Use “-” para questão em branco; espaços são ignorados."/>
+                           Text="Uma letra por questão, na ordem (ex.: ACDBE AB-CE); em verdadeiro ou falso, V ou F para cada item. Use “-” para questão em branco; espaços são ignorados."/>
             </StackPanel>
 
             <TextBox x:Name="TxtResultado" Grid.Row="1" Margin="0,14,0,0" IsReadOnly="True"

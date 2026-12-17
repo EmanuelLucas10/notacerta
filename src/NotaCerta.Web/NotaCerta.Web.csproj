@@ -41,6 +41,11 @@
     <EmbeddedResource Include="..\NotaCerta.Core\Recursos\nomes_comuns.txt" LogicalName="NotaCerta.nomes_comuns.txt" Link="Core\nomes_comuns.txt" />
   </ItemGroup>
 
+  <!-- Página em que o aluno vê o gabarito liberado (/gabarito.html): a mesma que o app do computador usa. -->
+  <ItemGroup>
+    <Content Include="..\NotaCerta.Core\Recursos\gabarito.html" Link="wwwroot\gabarito.html" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ServiceWorker Include="wwwroot\service-worker.js" PublishedContent="wwwroot\service-worker.published.js" />
   </ItemGroup>

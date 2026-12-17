@@ -12,9 +12,10 @@
                        Text="Diga quantas questões quer de cada disciplina e conteúdo. O NotaCerta sorteia do banco, sem repetir. Depois dá para trocar, editar ou reordenar na tela principal."/>
             <DockPanel Margin="0,0,0,8">
                 <ComboBox x:Name="CmbTipo" DockPanel.Dock="Right" Width="170" SelectionChanged="CmbTipo_SelectionChanged">
-                    <ComboBoxItem Content="Objetivas e abertas" IsSelected="True"/>
+                    <ComboBoxItem Content="Todos os tipos" IsSelected="True"/>
                     <ComboBoxItem Content="Só objetivas"/>
                     <ComboBoxItem Content="Só abertas"/>
+                    <ComboBoxItem Content="Só verdadeiro ou falso"/>
                 </ComboBox>
                 <Grid Margin="0,0,10,0">
                     <TextBox x:Name="TxtFiltro" TextChanged="TxtFiltro_TextChanged" Padding="6,5"

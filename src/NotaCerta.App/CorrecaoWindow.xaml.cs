@@ -77,7 +77,7 @@ public partial class CorrecaoWindow : Window
         ResultadoCorrecao resultado;
         try
         {
-            resultado = Corretor.Corrigir(_gabarito!.Respostas, TxtRespostas.Text);
+            resultado = Corretor.Corrigir(_gabarito!, TxtRespostas.Text);
         }
         catch (FormatException ex)
         {
@@ -88,13 +88,15 @@ public partial class CorrecaoWindow : Window
         var sb = new StringBuilder();
         sb.AppendLine($"Prova {_gabarito!.IdProva}");
         sb.AppendLine($"Acertos: {resultado.Acertos} de {resultado.Total}   ·   Em branco: {resultado.EmBranco}");
-        sb.AppendLine($"Nota (0 a 10): {resultado.Nota10:0.00}");
+        sb.AppendLine(resultado.UsaValores
+            ? $"Nota: {resultado.Nota:0.##} de {GeradorPdf.Pontos(resultado.NotaMaxima)}" + (resultado.ValorAbertas > 0 ? $" (mais as discursivas, que valem {GeradorPdf.Pontos(resultado.ValorAbertas)})" : "")
+            : $"Nota (0 a 10): {resultado.Nota:0.00}");
         sb.AppendLine();
         foreach (var item in resultado.Itens)
         {
-            var marcada = item.Marcada is int m ? Letras.De(m).ToString() : "–";
+            var marcada = item.LetraMarcada?.ToString() ?? "–";
             var sinal = item.Acertou ? "✓" : "✗";
-            sb.AppendLine($"{item.Numero,3}.  marcou {marcada}   correta {Letras.De(item.Correta)}   {sinal}");
+            sb.AppendLine($"{item.Rotulo,3}.  marcou {marcada}   correta {item.LetraCorreta}   {sinal}");
         }
         Mostrar(sb.ToString());
     }
@@ -132,11 +134,11 @@ public partial class CorrecaoWindow : Window
     {
         var g = _gabarito!;
         var sb = new StringBuilder();
-        sb.AppendLine($"Prova {g.IdProva} — {g.Respostas.Count} questões");
+        sb.AppendLine($"Prova {g.IdProva} — {g.Layout.QuestoesNoGabarito} questões");
         sb.AppendLine();
         for (int i = 0; i < g.Respostas.Count; i++)
         {
-            sb.Append($"{i + 1,3}-{Letras.De(g.Respostas[i])}   ");
+            sb.Append($"{g.Layout.Linha(i).Rotulo,3}-{g.Letras[i]}   ");
             if ((i + 1) % 5 == 0) sb.AppendLine();
         }
         sb.AppendLine().AppendLine();

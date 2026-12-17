@@ -23,7 +23,7 @@ public partial class MainWindow : Window
 
     /// <summary>Índice da questão aberta no editor, ou -1 para uma questão nova.</summary>
     int _indiceEditando = -1;
-    bool _carregando;
+    bool _carregando = true; // os controles já disparam eventos enquanto a tela é montada
     bool _ignorarSelecao;
     bool _editorAlterado;
     byte[]? _imagemEditor;
@@ -37,6 +37,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         _alternativas = [TxtAltA, TxtAltB, TxtAltC, TxtAltD, TxtAltE];
         _corretas = [RbA, RbB, RbC, RbD, RbE];
+        PrepararEditor();
 
         var (estado, aviso) = Armazenamento.Carregar();
         _estado = estado;
@@ -61,6 +62,7 @@ public partial class MainWindow : Window
         ChkTemaEscuro.IsChecked = _estado.TemaEscuro;
         _carregando = false;
 
+        MostrarOpcoes();
         CarregarFormatacao();
         Tema.Aplicar(_estado.TemaEscuro);
         TxtCaminhoDados.Text = "Salvo automaticamente em " + Path.GetDirectoryName(Armazenamento.CaminhoPadrao);
@@ -78,9 +80,12 @@ public partial class MainWindow : Window
             }
             else if (e.Key == Key.V && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
             {
-                ColarImagemNaQuestao();
+                var alternativa = Array.IndexOf(_alternativas, Keyboard.FocusedElement as TextBox);
+                if (alternativa >= 0) ColarImagemNaAlternativa(alternativa);
+                else ColarImagemNaQuestao();
                 e.Handled = true;
             }
+            else if (AtalhoDeFormatacao(e.Key)) e.Handled = true;
         };
 
         BtnAtualizar.ToolTip = $"Versão {Atualizador.VersaoAtual}. Procura uma versão mais nova no GitHub e instala sozinho.";
@@ -412,12 +417,14 @@ public partial class MainWindow : Window
         for (int i = 0; i < Questoes.Count; i++)
         {
             var q = Questoes[i];
-            var enunciado = q.Enunciado.ReplaceLineEndings(" ").Trim();
-            var marca = !q.Objetiva ? "[aberta]"
+            var enunciado = TextoRico.Simples(q.Enunciado).ReplaceLineEndings(" ").Trim();
+            var marca = q.Aberta ? "[aberta]"
+                : q.VerdadeiroFalso ? "[" + string.Join(" ", q.Itens.Select(x => x.Verdadeiro switch { true => "V", false => "F", _ => "?" })) + "]"
                 : q.Correta < 0 ? "[sem resposta!]"
                 : q.Correta >= NumAlternativas ? $"[{Letras.De(q.Correta)}?!]"
                 : $"[{Letras.De(q.Correta)}]";
-            var imagem = q.Imagem is null ? "" : "🖼 ";
+            if (_estado.Prova.UsarValores) marca += $" ({GeradorPdf.Pontos(q.Valor)})";
+            var imagem = q.Imagem is null && !q.TemImagemNasAlternativas ? "" : "🖼 ";
             var origem = q.Disciplina.Length == 0 ? "" : "   · " + q.Disciplina + (q.Conteudo.Length > 0 ? " / " + q.Conteudo : "");
             LstQuestoes.Items.Add($"{i + 1}.  {imagem}{enunciado}   {marca}{origem}");
         }
@@ -425,10 +432,14 @@ public partial class MainWindow : Window
         _ignorarSelecao = false;
 
         var objetivas = Questoes.Count(q => q.Objetiva);
-        var abertas = Questoes.Count - objetivas;
-        LblContagem.Text = abertas == 0
-            ? $"Questões da prova ({Questoes.Count})"
-            : $"Questões da prova ({Questoes.Count}: {objetivas} objetivas, {abertas} abertas)";
+        var vf = Questoes.Count(q => q.VerdadeiroFalso);
+        var abertas = Questoes.Count - objetivas - vf;
+        var tipos = new List<string>();
+        if (objetivas > 0) tipos.Add($"{objetivas} objetivas");
+        if (vf > 0) tipos.Add($"{vf} de V ou F");
+        if (abertas > 0) tipos.Add($"{abertas} abertas");
+        LblContagem.Text = $"Questões da prova ({Questoes.Count}" + (vf + abertas > 0 ? ": " + string.Join(", ", tipos) : "") + ")"
+            + (_estado.Prova.UsarValores && Questoes.Count > 0 ? $" · total {GeradorPdf.Pontos(_estado.Prova.ValorTotal)}" : "");
         var temSelecao = LstQuestoes.SelectedIndex >= 0;
         BtnExcluir.IsEnabled = BtnDuplicar.IsEnabled = temSelecao;
         BtnSubir.IsEnabled = temSelecao && LstQuestoes.SelectedIndex > 0;
@@ -558,28 +569,29 @@ public partial class MainWindow : Window
 
     // ---------- Editor ----------
 
-    void Editor_Changed(object sender, RoutedEventArgs e)
-    {
-        if (!_carregando) _editorAlterado = true;
-    }
+    void Editor_Changed(object sender, RoutedEventArgs e) => EditorMudou();
 
     void Tipo_Changed(object sender, RoutedEventArgs e)
     {
-        if (!_carregando) _editorAlterado = true;
+        if (_carregando) return;
+        PrepararVerdadeiroFalso();
+        EditorMudou();
         AjustarEditorAoTipo();
     }
 
     /// <summary>Mostra só as alternativas que a prova usa, ou o campo de linhas de uma questão aberta.</summary>
     void AjustarEditorAoTipo()
     {
-        var aberta = RbAberta.IsChecked == true;
-        PainelObjetiva.Visibility = aberta ? Visibility.Collapsed : Visibility.Visible;
-        PainelAberta.Visibility = aberta ? Visibility.Visible : Visibility.Collapsed;
+        var tipo = TipoNoEditor;
+        PainelObjetiva.Visibility = tipo == TipoQuestao.Objetiva ? Visibility.Visible : Visibility.Collapsed;
+        PainelVF.Visibility = tipo == TipoQuestao.VerdadeiroFalso ? Visibility.Visible : Visibility.Collapsed;
+        PainelAberta.Visibility = tipo == TipoQuestao.Aberta ? Visibility.Visible : Visibility.Collapsed;
         for (int i = 0; i < Questao.MaxAlternativas; i++)
         {
             var visivel = i < NumAlternativas ? Visibility.Visible : Visibility.Collapsed;
-            _alternativas[i].Visibility = _corretas[i].Visibility = visivel;
+            _alternativas[i].Visibility = _corretas[i].Visibility = _botoesImagem[i].Visibility = visivel;
         }
+        AtualizarPrevia();
     }
 
     void CmbDisciplina_DropDownOpened(object? sender, EventArgs e)
@@ -665,7 +677,14 @@ public partial class MainWindow : Window
         _carregando = true;
         TxtEnunciado.Text = q.Enunciado;
         RbObjetiva.IsChecked = q.Objetiva;
-        RbAberta.IsChecked = !q.Objetiva;
+        RbAberta.IsChecked = q.Aberta;
+        RbVF.IsChecked = q.VerdadeiroFalso;
+        _itensVF.Clear();
+        foreach (var item in q.Itens) _itensVF.Add(new ItemVFEditor(item));
+        _imagensAlternativas = (byte[]?[])q.ImagensAlternativas.Clone();
+        CmbTamanhoImagens.SelectedIndex = (int)q.TamanhoImagensAlternativas;
+        MostrarImagensAlternativas();
+        TxtValor.Text = Valor(q.Valor);
         for (int i = 0; i < Questao.MaxAlternativas; i++)
         {
             _alternativas[i].Text = q.Alternativas[i];
@@ -696,6 +715,11 @@ public partial class MainWindow : Window
         foreach (var r in _corretas) r.IsChecked = false;
         RbObjetiva.IsChecked = true;
         TxtLinhas.Text = "6";
+        _itensVF.Clear();
+        _imagensAlternativas = new byte[]?[Questao.MaxAlternativas];
+        CmbTamanhoImagens.SelectedIndex = (int)TamanhoImagens.Media;
+        MostrarImagensAlternativas();
+        if (!LerValor(TxtValor.Text, out _)) TxtValor.Text = "1"; // o valor fica, para cadastrar várias que valem o mesmo
         ChkNoBanco.IsChecked = true;
         SldLarguraImagem.Value = 60;
         DefinirImagemEditor(null, marcarAlterado: false);
@@ -714,8 +738,8 @@ public partial class MainWindow : Window
     }
 
     bool EditorVazio =>
-        string.IsNullOrWhiteSpace(TxtEnunciado.Text) && _alternativas.All(t => string.IsNullOrWhiteSpace(t.Text))
-        && _imagemEditor is null;
+        (string.IsNullOrWhiteSpace(TxtEnunciado.Text) || TxtEnunciado.Text == EnunciadoVF) && _alternativas.All(t => string.IsNullOrWhiteSpace(t.Text))
+        && _itensVF.All(i => string.IsNullOrWhiteSpace(i.Texto)) && _imagemEditor is null && _imagensAlternativas.All(b => b is null);
 
     bool PodeDescartarEditor()
     {
@@ -735,10 +759,22 @@ public partial class MainWindow : Window
             Status(TxtStatusEditor, $"Não salvo: o número de linhas deve ficar entre 1 e {Questao.MaxLinhas}.", erro: true);
             return;
         }
+        var valor = _indiceEditando >= 0 ? Questoes[_indiceEditando].Valor : 1;
+        if (_estado.Prova.UsarValores && !LerValor(TxtValor.Text, out valor))
+        {
+            Status(TxtStatusEditor, "Não salvo: o valor da questão deve ficar entre 0,01 e 100 pontos.", erro: true);
+            return;
+        }
+        var itens = _itensVF.Select(i => new ItemVF { Texto = i.Texto.Trim(), Verdadeiro = i.Verdadeiro }).ToList();
+        while (itens.Count > 0 && itens[^1].Texto.Length == 0) itens.RemoveAt(itens.Count - 1); // os do fim, não usados
         var q = new Questao
         {
             Id = _indiceEditando >= 0 ? Questoes[_indiceEditando].Id : Questao.NovoId(),
-            Tipo = aberta ? TipoQuestao.Aberta : TipoQuestao.Objetiva,
+            Tipo = TipoNoEditor,
+            Itens = itens,
+            ImagensAlternativas = (byte[]?[])_imagensAlternativas.Clone(),
+            TamanhoImagensAlternativas = (TamanhoImagens)Math.Max(0, CmbTamanhoImagens.SelectedIndex),
+            Valor = valor,
             Enunciado = TxtEnunciado.Text.Trim(),
             Alternativas = _alternativas.Select(t => t.Text.Trim()).ToArray(),
             Correta = Array.FindIndex(_corretas, r => r.IsChecked == true),
@@ -750,6 +786,7 @@ public partial class MainWindow : Window
         };
 
         var problemas = q.Validar(NumAlternativas);
+        problemas.AddRange(EquacoesComErro(q, NumAlternativas));
         if (problemas.Count > 0)
         {
             Status(TxtStatusEditor, "Não salvo: " + string.Join("; ", problemas) + ".", erro: true);
@@ -877,6 +914,7 @@ public partial class MainWindow : Window
             {
                 var geradas = GeradorVersoes.Gerar(dados, senha);
                 GeradorPdf.Salvar(dados, geradas, caminho);
+                Armazenamento.RegistrarGerada(dados.Titulo, geradas);
             });
         }
         catch (IOException ex)
@@ -907,7 +945,7 @@ public partial class MainWindow : Window
             Process.Start(new ProcessStartInfo(caminho) { UseShellExecute = true });
     }
 
-    static string NomeDeArquivo(string titulo)
+    internal static string NomeDeArquivo(string titulo)
     {
         var invalidos = Path.GetInvalidFileNameChars();
         var limpo = new string(titulo.Trim().Select(c => invalidos.Contains(c) ? '_' : c).ToArray());
@@ -975,6 +1013,7 @@ public partial class MainWindow : Window
         RbCabPadrao.IsChecked = true;
         RbCabAnexo.IsChecked = false;
         _carregando = false;
+        MostrarOpcoes();
         CarregarFormatacao();
         MostrarLogo();
         MostrarCabecalho();
@@ -1094,6 +1133,10 @@ public partial class MainWindow : Window
             _estado.Prova.Logo ??= importada.Logo;
             _estado.Prova.CabecalhoAnexo ??= importada.CabecalhoAnexo;
             _estado.Prova.Formatacao = importada.Formatacao.Clonar();
+            _estado.Prova.EmbaralharQuestoes = importada.EmbaralharQuestoes;
+            _estado.Prova.EmbaralharAlternativas = importada.EmbaralharAlternativas;
+            _estado.Prova.UsarValores = importada.UsarValores;
+            MostrarOpcoes();
             _carregando = false;
             MostrarLogo();
             MostrarCabecalho();
